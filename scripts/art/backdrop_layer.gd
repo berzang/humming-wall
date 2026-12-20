@@ -12,6 +12,10 @@ var style := "hall"       ## outdoor / hall / cave / crystal
 var theme := Color(0.2, 0.2, 0.3)
 var room_size := Vector2(800, 384)
 var seed_value := 0
+var dawn := 0.0:          ## Sadece "storm": 0 = fırtına ve kızıl ay, 1 = gün doğumu
+	set(v):
+		dawn = v
+		queue_redraw()
 
 var _rng := RandomNumberGenerator.new()
 
@@ -45,13 +49,13 @@ func _draw() -> void:
 			_draw_sky(s)
 		1:
 			match style:
-				"outdoor": _far_castle(s)
+				"outdoor", "storm": _far_castle(s)
 				"cave": _far_cave(s)
 				"crystal": _far_crystal(s)
 				_: _far_hall(s)
 		2:
 			match style:
-				"outdoor": _near_outdoor(s)
+				"outdoor", "storm": _near_outdoor(s)
 				"cave": _near_cave(s)
 				"crystal": _near_crystal(s)
 				_: _near_hall(s)
@@ -66,6 +70,9 @@ func _draw_sky(s: Rect2) -> void:
 	if style == "outdoor":
 		top = theme.darkened(0.7)
 		bottom = theme.lightened(0.05)
+	if style == "storm":
+		top = Color(0.04, 0.01, 0.05).lerp(Color(0.3, 0.4, 0.66), dawn)
+		bottom = Color(0.32, 0.05, 0.11).lerp(Color(1.0, 0.68, 0.42), dawn)
 	var bands := 30
 	for i in bands:
 		var t := float(i) / (bands - 1)
@@ -82,6 +89,15 @@ func _draw_sky(s: Rect2) -> void:
 			draw_circle(moon, 22.0, Color(0.93, 0.94, 0.88))
 			draw_circle(moon + Vector2(-6, -4), 5.0, Color(0.82, 0.83, 0.8))
 			draw_circle(moon + Vector2(7, 6), 3.5, Color(0.84, 0.85, 0.82))
+		"storm":
+			# Kızıl ay, gün doğarken sarı güneşe döner
+			var moon := Color(0.88, 0.13, 0.16).lerp(Color(1.0, 0.93, 0.68), dawn)
+			Art.glow(self, Vector2(120, -70), 190.0, Color(moon, 0.5))
+			draw_circle(Vector2(120, -70), 34.0, moon)
+			for i in 9:  # bulutlar
+				var c := Vector2(_rng.randf_range(-330, 330), _rng.randf_range(-180, -60))
+				var cloud := Color(0.09, 0.03, 0.09, 0.75).lerp(Color(1.0, 0.82, 0.74, 0.35), dawn)
+				draw_colored_polygon(Art.ellipse(c, Vector2(_rng.randf_range(50, 110), _rng.randf_range(8, 17)), 24), cloud)
 		"hall":
 			Art.glow(self, Vector2(-60, -200), 330.0, Color(theme.lightened(0.5), 0.3))
 		"cave":

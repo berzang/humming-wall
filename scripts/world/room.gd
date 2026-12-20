@@ -25,6 +25,9 @@ const IcicleScript := preload("res://scripts/enemies/icicle.gd")
 const StoryItemScript := preload("res://scripts/pickups/story_item.gd")
 const KeyScript := preload("res://scripts/pickups/key_pickup.gd")
 
+const MorvathScene := preload("res://scenes/morvath.tscn")
+const CageScript := preload("res://scripts/world/cage.gd")
+
 const LAYER_PLAYER := 2
 const LAYER_HAZARD := 16
 
@@ -42,6 +45,7 @@ var key_info: Dictionary = {}  ## Bu bölümün mühür / anahtar bilgisi
 var doors: Dictionary = {}  ## harf -> {"rect": Rect2 (piksel), "side": "left"/"right"/"up"/"down"}
 
 var _theme := Color(0.15, 0.15, 0.25)
+var _path_grid := AStarGrid2D.new()  ## Uçan düşmanların yol bulması için (bkz. find_path)
 var _door_areas: Dictionary = {}  ## harf -> Area2D
 
 
@@ -66,6 +70,7 @@ func _ready() -> void:
 	add_to_group("room")
 	_build_atmosphere()
 	_build_tiles()
+	_build_path_grid()
 	_scan_cells()
 	for s: Array in data.get("signs", []):
 		var sign_node = SignScript.new()
@@ -149,6 +154,26 @@ func _build_tiles() -> void:
 				x += 1
 
 
+## A* ızgarası: her karo bir nokta, duvarlar kapalı.
+func _build_path_grid() -> void:
+	_path_grid.region = Rect2i(0, 0, w, h)
+	_path_grid.cell_size = Vector2(TILE, TILE)
+	_path_grid.offset = Vector2(TILE, TILE) * 0.5  # karonun ortası
+	_path_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	_path_grid.update()
+	for y in h:
+		for x in w:
+			if cell(x, y) == "#" or cell(x, y) == "X":
+				_path_grid.set_point_solid(Vector2i(x, y))
+
+
+## İki nokta arasındaki en kısa yol (piksel noktaları). Yol yoksa boş döner.
+func find_path(from: Vector2, to: Vector2) -> PackedVector2Array:
+	var a := Vector2i(from / TILE).clamp(Vector2i.ZERO, Vector2i(w - 1, h - 1))
+	var b := Vector2i(to / TILE).clamp(Vector2i.ZERO, Vector2i(w - 1, h - 1))
+	return _path_grid.get_point_path(a, b)
+
+
 func _add_rect(body: StaticBody2D, rect: Rect2, one_way: bool) -> void:
 	var shape := RectangleShape2D.new()
 	shape.size = rect.size
@@ -212,6 +237,11 @@ func _scan_cells() -> void:
 				"N":
 					if not Game.bosses.has("raven"):
 						_spawn(RavenScript.new(), center)
+				"V":
+					if not Game.bosses.has("morvath"):
+						_spawn(MorvathScene.instantiate(), center)
+				"H":
+					_spawn(CageScript.new(), center)
 				"B":
 					if not Game.bosses.has("warden"):
 						_spawn(WardenScript.new(), center)
@@ -290,15 +320,19 @@ const STYLE_AMBIENT := {
 	"hall": Color(0.6, 0.58, 0.68),
 	"cave": Color(0.52, 0.54, 0.68),
 	"crystal": Color(0.56, 0.62, 0.8),
+	"storm": Color(0.72, 0.56, 0.66),
 }
 const STYLE_MOTES := {
 	"outdoor": Color(0.85, 0.88, 1.0),
 	"hall": Color(1.0, 0.85, 0.55),
 	"cave": Color(0.5, 1.0, 0.95),
 	"crystal": Color(0.8, 0.95, 1.0),
+	"storm": Color(1.0, 0.45, 0.4),
 }
 
 var style := "hall"
+var _backdrops: Array[Node2D] = []
+var _ambient: CanvasModulate
 var _lantern_spots: Array[Vector2] = []
 var _glow_spots: Array[Vector2] = []
 
@@ -316,10 +350,14 @@ func _build_atmosphere() -> void:
 		layer.room_size = size_px()
 		layer.seed_value = seed_value
 		add_child(layer)
+		_backdrops.append(layer)
 
 	var ambient := CanvasModulate.new()
 	ambient.color = STYLE_AMBIENT.get(style, Color(0.6, 0.6, 0.7))
 	add_child(ambient)
+	_ambient = ambient
+	if style == "storm" and Game.bosses.has("morvath"):
+		_set_dawn(1.0)  # Morvath yenildiyse hava hep açık
 
 	_find_decor_spots()
 	for p in _lantern_spots:
@@ -339,6 +377,23 @@ func _build_atmosphere() -> void:
 	add_child(_motes())
 
 
+func open_sky() -> bool:
+	return style == "outdoor" or style == "storm"
+
+
+## Morvath yenilince fırtına diner, gün doğar (3 saniye sürer).
+func make_dawn() -> Tween:
+	var t := create_tween()
+	t.tween_method(_set_dawn, 0.0, 1.0, 3.0)
+	return t
+
+
+func _set_dawn(value: float) -> void:
+	for layer in _backdrops:
+		layer.set("dawn", value)
+	_ambient.color = STYLE_AMBIENT["storm"].lerp(Color(0.8, 0.74, 0.7), value)
+
+
 ## Fener (salon / açık hava) ve parlayan mantar (mağara) yerlerini seçer.
 func _find_decor_spots() -> void:
 	var last_x := -100
@@ -353,7 +408,7 @@ func _find_decor_spots() -> void:
 			if x - last_x < 9 or _lantern_spots.size() >= 6:
 				continue
 			for y in range(1, h - 4):
-				var ceiling := is_solid(cell(x, y)) and not (style == "outdoor" and y == 0)
+				var ceiling := is_solid(cell(x, y)) and not (open_sky() and y == 0)
 				if ceiling and cell(x, y + 1) == "." and cell(x, y + 2) == "." and cell(x, y + 3) == "." \
 						and Art.hash01(x, y, 5) < 0.35:
 					var hang := 14.0 + Art.hash01(x, y, 6) * 22.0
@@ -413,7 +468,7 @@ func _draw() -> void:
 		for x in w:
 			var c := cell(x, y)
 			if is_solid(c):
-				if style == "outdoor" and y == 0:
+				if open_sky() and y == 0:
 					continue  # açık havada tavan yerine gökyüzü
 				_draw_solid(x, y, c, rock, rock_deep, edge, moss)
 	for y in h:
@@ -471,7 +526,7 @@ func _draw_solid(x: int, y: int, c: String, rock: Color, rock_deep: Color, edge:
 					var pc := p + Vector2(3 + Art.hash01(x, y, k + 7) * 10, 3 + Art.hash01(x, y, k + 13) * 10)
 					draw_circle(pc, 1.4 + hv * 2.2, col.lightened(0.07))
 
-	var top_open := not is_solid(cell(x, y - 1)) or (style == "outdoor" and y - 1 == 0)
+	var top_open := not is_solid(cell(x, y - 1)) or (open_sky() and y - 1 == 0)
 	var bottom_open := not is_solid(cell(x, y + 1))
 	var left_open := not is_solid(cell(x - 1, y))
 	var right_open := not is_solid(cell(x + 1, y))
@@ -640,6 +695,7 @@ func open_seal() -> void:
 	body.queue_free()
 	for i in grid.size():
 		grid[i] = grid[i].replace("X", ".")
+	_build_path_grid()
 	queue_redraw()
 	if _seal_light:
 		create_tween().tween_property(_seal_light, "energy", 0.0, 0.8)

@@ -107,3 +107,22 @@ static func string_seed(s: String) -> int:
 	for i in s.length():
 		h = (h * 31 + s.unicode_at(i)) % 1000003
 	return h
+
+
+## Bir karakterin üstünde kısa süre görünen konuşma yazısı.
+static func speech(parent: Node2D, pos: Vector2, text: String, color: Color, duration := 2.0) -> void:
+	var l := Label.new()
+	l.text = text
+	l.size = Vector2(300, 14)
+	l.position = pos - Vector2(150, 0)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", 10)
+	l.add_theme_color_override("font_color", color)
+	l.add_theme_constant_override("outline_size", 4)
+	l.add_theme_color_override("font_outline_color", Color.BLACK)
+	l.z_index = 20
+	parent.add_child(l)
+	var t := l.create_tween()
+	t.tween_interval(duration)
+	t.tween_property(l, "modulate:a", 0.0, 0.4)
+	t.tween_callback(l.queue_free)

@@ -45,6 +45,8 @@ static func room_size(d: Dictionary) -> Vector2i:
 
 
 func _shown(d: Dictionary) -> bool:
+	if d.get("secret", false) and not Game.flags.has("lenny_told") and not Game.flags.has("morvath_met"):
+		return false  # taht odasını Lenny söyleyene kadar haritada gösterme
 	return not d.get("hidden", false) and world != null and world.chapter_known(d.get("chapter", 1))
 
 
@@ -176,6 +178,8 @@ func _draw_map() -> void:
 				_icon_key(c, r.get_center() + Vector2(0, 3), d.get("chapter", 1))
 		else:
 			_draw_locked(c, r)
+		if d.get("secret", false) and not Game.bosses.has("morvath"):
+			c.draw_arc(r.get_center(), 12.0 + sin(_t * 4.0) * 2.0, 0, TAU, 32, Color(1.0, 0.3, 0.35), 2.0)  # hedef işareti
 
 	# Bulunduğun oda ve oyuncu
 	for ch: int in REGIONS:

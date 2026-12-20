@@ -17,6 +17,12 @@ const BALCONY := Vector2(255, 190)  ## Prensesin durduğu nokta
 		moon_red = v
 		queue_redraw()
 
+## Son ekranda 1 yapılır: gökyüzü sabah rengine döner.
+@export_range(0.0, 1.0) var dawn := 0.0:
+	set(v):
+		dawn = v
+		queue_redraw()
+
 var _stars: Array[Vector3] = []  # x, y, boyut
 
 
@@ -32,6 +38,8 @@ func _draw() -> void:
 	# Gökyüzü
 	var top := Color(0.06, 0.08, 0.2).lerp(Color(0.03, 0.01, 0.05), d)
 	var bottom := Color(0.2, 0.2, 0.38).lerp(Color(0.16, 0.03, 0.1), d)
+	top = top.lerp(Color(0.32, 0.42, 0.7), dawn)
+	bottom = bottom.lerp(Color(1.0, 0.7, 0.45), dawn)
 	var bands := 24
 	for i in bands:
 		var y0 := GROUND_Y * i / bands
@@ -39,10 +47,11 @@ func _draw() -> void:
 
 	# Yıldızlar
 	for s in _stars:
-		draw_rect(Rect2(s.x, s.y, s.z, s.z), Color(1, 1, 0.9, (1.0 - d) * 0.8))
+		draw_rect(Rect2(s.x, s.y, s.z, s.z), Color(1, 1, 0.9, (1.0 - d) * (1.0 - dawn) * 0.8))
 
 	# Ay
 	var moon := Color(0.95, 0.93, 0.8).lerp(Color(0.85, 0.12, 0.15), moon_red)
+	moon = moon.lerp(Color(1.0, 0.94, 0.7), dawn)
 	Art.glow(self, Vector2(540, 70), 140.0, Color(moon, 0.4))
 	draw_circle(Vector2(540, 70), 28, Color(moon, 0.12))
 	draw_circle(Vector2(540, 70), 22, moon)

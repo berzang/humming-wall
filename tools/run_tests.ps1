@@ -17,12 +17,12 @@ function Invoke-Godot([string[]]$GodotArgs, [int]$TimeoutSec, [string]$Name) {
 Invoke-Godot @('--headless', '--path', "`"$proj`"", '--import') 180 "import" | Out-Null
 $ok = $true
 # "playthrough:..." = oyunu sadece tuşlarla oynayan bot (reach: her yere ulaşılıyor mu, direct: kısa yol, full: tam tur)
-foreach ($t in "rooms_test", "draw_test", "smoke_test", "tutorial_test", "game_test", "boss_test", "menu_test", "pad_test", "save_test",
+foreach ($t in "rooms_test", "draw_test", "smoke_test", "tutorial_test", "game_test", "boss_test", "final_test", "menu_test", "pad_test", "save_test",
         "playthrough:reach", "playthrough:direct", "playthrough:full") {
     $file, $mode = $t -split ":"
     $godotArgs = @('--headless', '--path', "`"$proj`"", '-s', "res://tests/$file.gd")
     if ($mode) { $godotArgs = @('--fixed-fps', '60') + $godotArgs + @('--', $mode) }
-    $res = Invoke-Godot $godotArgs 400 ($t -replace ":", "_")
+    $res = Invoke-Godot $godotArgs 1500 ($t -replace ":", "_")
     $lines = $res -split "`n"
     $line = ($lines | Where-Object { $_ -match "SONUC|ZAMAN ASIMI" }) -join " "
     $engineErrors = @($lines | Where-Object { $_ -match "^\s*(ERROR|SCRIPT ERROR):" })

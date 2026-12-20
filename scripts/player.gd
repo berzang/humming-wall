@@ -56,6 +56,7 @@ const LAYER_HAZARD := 16
 
 var facing := 1
 var input_enabled := true             ## Menü açıkken / geçişte kapatılır
+var safe := false                     ## Final sahnesinde hasar almaz
 
 var _gravity := 0.0
 var _jump_velocity := 0.0
@@ -144,6 +145,7 @@ func _physics_process(delta: float) -> void:
 		if dir_in != 0.0:
 			facing = 1 if dir_in > 0.0 else -1
 		_squash(Vector2(1.35, 0.75))
+		Sound.play("dash")
 	if _dash_left > 0.0:
 		_dash_left -= delta
 		velocity = Vector2(facing * dash_speed, 0.0)
@@ -199,6 +201,7 @@ func _physics_process(delta: float) -> void:
 		_jump_available = false
 		_squash(Vector2(0.8, 1.2))
 		_dust(5 if near_ground else 10, 70.0)  # havada kullanıldığı daha belli olsun
+		Sound.play("jump")
 		jumped.emit()
 
 	# Tuş erken bırakılırsa kısa zıpla
@@ -323,6 +326,7 @@ func _start_slash() -> void:
 	_slash_shape.disabled = false
 	_spawn_slash_fx(reach)
 	_figure.swing(0 if _slash_dir.y == 0.0 else (1 if _slash_dir.y < 0.0 else 2))  # hep aynı yönde
+	Sound.play("slash")
 	attacked.emit(_slash_dir)
 
 
@@ -351,6 +355,7 @@ func _on_slash_connected(hit_something_alive: bool) -> void:
 		velocity.x = -facing * recoil_speed
 	if hit_something_alive:
 		_hitstop(0.05)
+		Sound.play("hit")
 
 
 func _spawn_slash_fx(reach: float) -> void:
@@ -397,7 +402,7 @@ func _hitstop(duration: float) -> void:
 # ------------------------------------------------------------------ Hasar ve ölüm
 
 func take_damage(amount: int, from: Vector2) -> void:
-	if _invuln > 0.0 or _dead or not is_physics_processing():
+	if safe or _invuln > 0.0 or _dead or not is_physics_processing():
 		return  # oda geçişi sırasında (ekran kararıkken) hasar alınmaz
 	_hurt_lock = hurt_lock_time
 	var away := signf(global_position.x - from.x)
@@ -414,6 +419,7 @@ func _hurt(amount: int) -> void:
 	_potion_left = 0.0  # iksir yarım kaldı (harcanmaz)
 	_glint_pending = true
 	_hitstop(0.08)
+	Sound.play("hurt")
 	_figure.modulate = Color(1, 0.35, 0.35)
 	create_tween().tween_property(_figure, "modulate", Color.WHITE, 0.3)
 	if Game.hp <= 0:
@@ -423,7 +429,7 @@ func _hurt(amount: int) -> void:
 ## Diken vb. tehlikeye değince çağrılır: 1 hasar ve yukarı hafif savrulma. Oyuncu olduğu yerden devam eder;
 ## içinde kaldıkça dokunulmazlığı her bittiğinde yeniden hasar alır.
 func hit_hazard() -> void:
-	if _invuln > 0.0 or _dead or not is_physics_processing():
+	if safe or _invuln > 0.0 or _dead or not is_physics_processing():
 		return  # oda geçişinde yeni odanın dikenleri eski konumu "görmesin"
 	velocity.y = minf(velocity.y, -hazard_hop)
 	_hurt_lock = 0.12
@@ -433,6 +439,7 @@ func hit_hazard() -> void:
 
 func _die() -> void:
 	_dead = true
+	Sound.play("death")
 	velocity = Vector2.ZERO
 	_glint_pending = false
 	_visual.modulate.a = 1.0
@@ -549,6 +556,7 @@ func _update_potion(delta: float, on_floor: bool, can_control: bool) -> void:
 
 
 func _heal_fx() -> void:
+	Sound.play("heal")
 	_squash(Vector2(0.9, 1.12))
 	_figure.modulate = Color(0.7, 1.5, 0.9)
 	create_tween().tween_property(_figure, "modulate", Color.WHITE, 0.5)

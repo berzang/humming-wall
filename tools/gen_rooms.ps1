@@ -58,6 +58,9 @@ F $market 4 27 9 27 '-'
 F $market 11 24 20 24 '-'
 F $market 6 20 13 20 '-'
 F $market 28 17 34 17 '-'
+F $market 31 12 38 12 '-'                # son tırmanış: buraya çıkmak çift zıplama ister
+F $market 1 10 17 10 '#'                 # geniş boşluk: çift zıplama + atılım birlikte gerekir
+F $market 0 7 0 9 'c'                    # sol üst -> taht odası
 
 # --- Yıkık Koridor 60x24 ---
 $corr = New-Room 60 24; Border $corr
@@ -339,6 +342,14 @@ F $terrace 20 19 23 21 '#'
 F $terrace 24 17 38 21 '#'
 F $terrace 33 16 33 16 'Q'               # Elara'nın tacı
 
+# --- Gölge Tahtı 48x24 (son boss) ---
+$throne = New-Room 48 24; Border $throne
+F $throne 47 19 47 21 'a'                # sağ -> Lenny'nin dükkânının üstü
+F $throne 7 19 11 19 '-'
+F $throne 35 19 39 19 '-'
+F $throne 12 20 12 20 'V'                # Morvath
+F $throne 24 13 24 13 'H'                # Elara'nın kafesi
+
 # --- Test alanı (gizli, sadece otomatik testler için) ---
 $pg = New-Room 90 27
 F $pg 0 0 89 0 '#'; F $pg 0 0 0 26 '#'; F $pg 89 0 89 26 '#'
@@ -372,7 +383,7 @@ $entries = @(
     (Room-Entry "tutorial" "Gizli Geçit" "Vector2i(0, 24)" "Color(0.15, 0.2, 0.28)" '{"a": ["market", "b"]}' $tut "`n`t`t`"style`": `"hall`",`n`t`t`"tutorial`": true,")
     (Room-Entry "courtyard" "Kale Avlusu" "Vector2i(0, 0)" "Color(0.16, 0.18, 0.3)" '{"a": ["corridor", "a"], "b": ["market", "a"], "c": ["library", "a"]}' $court "`n`t`t`"signs`": [[46, 21, `"Kütüphane`", Vector2(-1, -1)], [46, 3, `"Kütüphane`", Vector2(-1, -1)]],`n`t`t`"style`": `"outdoor`",")
     (Room-Entry "library" "Unutulmuş Kütüphane" "Vector2i(0, -24)" "Color(0.24, 0.17, 0.2)" '{"a": ["courtyard", "c"]}' $lib "`n`t`t`"style`": `"hall`",")
-    (Room-Entry "market" "Lenny'nin Dükkânı" "Vector2i(-40, 0)" "Color(0.26, 0.18, 0.12)" '{"a": ["courtyard", "b"], "b": ["tutorial", "a"]}' $market "`n`t`t`"signs`": [[26, 35, `"Lenny`", Vector2.ZERO]],`n`t`t`"style`": `"hall`",`n`t`t`"hint`": `"Avluya çıkış yukarıda: raflara zıplayarak tırman.`",")
+    (Room-Entry "market" "Lenny'nin Dükkânı" "Vector2i(-40, 0)" "Color(0.26, 0.18, 0.12)" '{"a": ["courtyard", "b"], "b": ["tutorial", "a"], "c": ["throne", "a"]}' $market "`n`t`t`"signs`": [[26, 35, `"Lenny`", Vector2.ZERO]],`n`t`t`"style`": `"hall`",`n`t`t`"hint`": `"Avluya çıkış yukarıda: raflara zıplayarak tırman.`",")
     (Room-Entry "corridor" "Yıkık Koridor" "Vector2i(50, 0)" "Color(0.2, 0.16, 0.26)" '{"a": ["courtyard", "a"], "b": ["tower", "a"], "c": ["crypt", "a"]}' $corr "`n`t`t`"signs`": [[26, 21, `"Mahzen`", Vector2(1, 1)]],`n`t`t`"style`": `"hall`",")
     (Room-Entry "tower" "Kuzey Kulesi" "Vector2i(110, -24)" "Color(0.14, 0.2, 0.3)" '{"a": ["corridor", "b"], "b": ["ramparts", "a"]}' $tower "`n`t`t`"style`": `"hall`",")
     (Room-Entry "ramparts" "Kale Surları" "Vector2i(150, -36)" "Color(0.18, 0.24, 0.36)" '{"a": ["tower", "b"], "b": ["east_station", "a"]}' $ramp "`n`t`t`"style`": `"outdoor`",")
@@ -389,7 +400,8 @@ $entries = @(
     (Room-Entry "crystal_mine" "Kristal Madeni" "Vector2i(270, 46)" "Color(0.2, 0.14, 0.34)" '{"a": ["echo_shaft", "d"], "b": ["ice_sanctum", "a"]}' $mine "`n`t`t`"style`": `"crystal`",`n`t`t`"chapter`": 2,")
     (Room-Entry "ice_sanctum" "Buz Tapınağı" "Vector2i(326, 46)" "Color(0.14, 0.2, 0.36)" '{"a": ["crystal_mine", "b"], "b": ["raven_aerie", "a"]}' $sanct "`n`t`t`"style`": `"crystal`",`n`t`t`"chapter`": 2,")
     (Room-Entry "raven_aerie" "Kuzgun Yuvası" "Vector2i(366, 46)" "Color(0.16, 0.14, 0.34)" '{"a": ["ice_sanctum", "b"], "b": ["terrace", "a"]}' $aerie "`n`t`t`"style`": `"crystal`",`n`t`t`"chapter`": 2,")
-    (Room-Entry "terrace" "Fırtına Terası" "Vector2i(414, 37)" "Color(0.2, 0.22, 0.36)" '{"a": ["raven_aerie", "b"]}' $terrace "`n`t`t`"style`": `"outdoor`",`n`t`t`"chapter`": 2,`n`t`t`"story`": [`"Gökyüzü... Uzakta, fırtınanın içinde Morvath'ın kalesi yükseliyor.`"],")
+    (Room-Entry "terrace" "Fırtına Terası" "Vector2i(414, 37)" "Color(0.2, 0.22, 0.36)" '{"a": ["raven_aerie", "b"]}' $terrace "`n`t`t`"style`": `"outdoor`",`n`t`t`"chapter`": 2,`n`t`t`"story`": [`"Gökyüzü... Fırtına batıya, yolculuğun başladığı kaleye doğru akıyor.`"],")
+    (Room-Entry "throne" "Gölge Tahtı" "Vector2i(-88, -12)" "Color(0.24, 0.08, 0.16)" '{"a": ["market", "c"]}' $throne "`n`t`t`"style`": `"storm`",`n`t`t`"secret`": true,`n`t`t`"respawn`": `"courtyard`",")
     (Room-Entry "playground" "Test Alanı" "Vector2i(0, 0)" "Color(0.1, 0.11, 0.16)" '{}' $pg "`n`t`t`"hidden`": true,`n`t`t`"style`": `"hall`",")
 )
 
@@ -409,7 +421,7 @@ extends RefCounted
 ##   K  anahtar parçası (bkz. Game.KEYS)               B  Gölge Muhafızı (boss)
 ##   G  Kristal Nöbetçi (kalkanlı)   E  Buz Gözü   L  Kırağı Sıçrayanı   I  düşen buz sarkıtı
 ##   N  Kristal Kuzgun (2. boss)     Q  hikâye eşyası
-##   M  tüccar (market)
+##   M  tüccar (market)             V  Morvath (son boss)   H  Elara'nın kafesi
 ##   a-z  kapı: "doors" sözlüğünde hangi odanın hangi kapısına gittiği yazar
 ##   .  boşluk
 ##

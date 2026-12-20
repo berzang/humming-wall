@@ -185,7 +185,11 @@ func _run() -> void:
 	game.respawn_room = "courtyard"
 	game.set_hp(1)
 	player.take_damage(1, player.global_position + Vector2(10, 0))
-	await _wait(160)
+	await _wait(100)
+	_check(world.game_over_menu.visible and paused and game.deaths == 1, "Oyun Bitti ekranı açıldı")
+	await _shot("12_oyun_bitti")
+	world._on_game_over_chosen(0)
+	await _wait(100)
 	_check(world.room.id == "courtyard", "ölünce avludaki durakta canlanıldı")
 	_check(game.hp == game.max_hp, "can doldu (%d/%d)" % [game.hp, game.max_hp])
 	_check(game.gold == 35, "altın kaybolmadı")

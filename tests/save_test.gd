@@ -96,7 +96,7 @@ func _run() -> void:
 	game.potions = 1
 	game.bosses["warden"] = true
 	game.abilities["dash"] = true
-	world._on_pause_chosen(3)
+	world._on_pause_chosen(4)
 	await _wait(5)
 	game.new_game()  # bellekteki durum silinsin: her şey dosyadan gelmeli
 	intro = current_scene

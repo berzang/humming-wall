@@ -35,12 +35,14 @@ func take_hit(_damage: int, _dir: Vector2) -> void:
 		return
 	_hits += 1
 	_shake = 0.15
+	Sound.play("hit")
 	if _hits >= HITS_NEEDED:
 		_open()
 
 
 func _open() -> void:
 	opened = true
+	Sound.play("door")
 	Game.opened_chests[key] = true
 	if _glow:
 		create_tween().tween_property(_glow, "energy", 0.0, 0.6)

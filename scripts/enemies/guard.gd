@@ -3,14 +3,13 @@ extends Enemy
 ## Arkasından, üstünden ya da hamlesinden sonra kalkanı inmişken vurulur.
 
 const GRAVITY := 900.0
-const SPEED := 26.0
-const SIGHT := 150.0
 const LUNGE_RANGE := 62.0
 const LUNGE_SPEED := 190.0
 const TURN_DELAY := 0.45  ## Oyuncu arkasına geçince dönmesi bu kadar sürer (vurma fırsatı)
 
 enum S { PATROL, WINDUP, LUNGE, OPEN }
 
+var stats: EnemyStats = preload("res://resources/guard.tres")  ## Ayarlar Inspector'dan değişir
 var _state := S.PATROL
 var _timer := 0.0
 var _dir := -1.0
@@ -20,8 +19,8 @@ var _block := 0.0
 
 
 func _init() -> void:
-	max_hp = 5
-	gold_drop = 6
+	max_hp = stats.max_hp
+	gold_drop = stats.gold_drop
 	contact_damage = 1
 	knockback_strength = 110.0
 	body_color = Color(0.2, 0.26, 0.42)
@@ -62,7 +61,7 @@ func _physics_process(delta: float) -> void:
 	_knock = _knock.move_toward(Vector2.ZERO, 600.0 * delta)
 	var player := get_tree().get_first_node_in_group("player") as Node2D
 	var to := player.global_position - global_position if player else Vector2(9999, 0)
-	var sees := absf(to.x) < SIGHT and absf(to.y) < 44.0
+	var sees := player != null and absf(to.y) < 44.0 and can_see(player, stats.sight_range)
 	var vx := 0.0
 
 	match _state:
@@ -82,7 +81,7 @@ func _physics_process(delta: float) -> void:
 				_dir *= -1.0
 			if _state == S.PATROL:
 				if _ground_ahead():
-					vx = _dir * SPEED if _turn <= 0.0 else 0.0
+					vx = _dir * stats.speed if _turn <= 0.0 else 0.0
 				elif not sees:
 					_dir *= -1.0
 		S.WINDUP:

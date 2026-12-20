@@ -40,7 +40,9 @@ var purchased: Dictionary = {}       ## eşya_id -> adet
 var respawn_room := START_ROOM       ## Ölünce dönülecek durak (en son dinlenilen)
 var flags: Dictionary = {}           ## Hikâye / dünya durumu: "shadow_key", "seal_open" ...
 var abilities: Dictionary = {}       ## Kazanılan yetenekler: "dash"
-var bosses: Dictionary = {}          ## Yenilen boss'lar: "warden"
+var bosses: Dictionary = {}          ## Yenilen boss'lar: "warden", "raven", "morvath"
+var play_time := 0.0                 ## Oynama süresi (saniye), son ekranda gösterilir
+var deaths := 0                      ## Ölüm sayısı, son ekranda gösterilir
 var start_room := START_ROOM         ## Testler başka bir odadan başlatabilir
 
 
@@ -49,7 +51,9 @@ var start_room := START_ROOM         ## Testler başka bir odadan başlatabilir
 const SAVE_PATH := "user://kayit.dat"
 const SAVE_VERSION := 1
 const SAVED := ["gold", "potions", "max_hp", "hp", "visited", "opened_chests", "stations", "purchased",
-		"respawn_room", "flags", "abilities", "bosses"]
+		"respawn_room", "flags", "abilities", "bosses", "play_time", "deaths"]
+## Sonradan eklenen değerler: eski kayıtlarda yoksa kayıt yine de açılsın.
+const ADDED_LATER := ["play_time", "deaths"]
 
 ## Sadece başlık ekranından başlayan oyun kaydedilir; testler oyuncunun kaydına dokunmaz.
 var save_enabled := false
@@ -71,6 +75,8 @@ func _read_save() -> Dictionary:
 	if not data is Dictionary or data.get("version", 0) != SAVE_VERSION:
 		return {}
 	for key: String in SAVED:
+		if not data.has(key) and key in ADDED_LATER:
+			data[key] = get(key) * 0  # eski kayıt: sıfırdan başlasın
 		if not data.has(key) or typeof(data[key]) != typeof(get(key)):
 			return {}
 	return data
@@ -133,6 +139,8 @@ func new_game() -> void:
 	flags.clear()
 	abilities.clear()
 	bosses.clear()
+	play_time = 0.0
+	deaths = 0
 	respawn_room = START_ROOM
 	gold_changed.emit(gold)
 	health_changed.emit(hp, max_hp)
@@ -219,6 +227,19 @@ func collect_piece(ch: int, room_id: String) -> String:
 		flags[key["flag"]] = true
 		return "%s bulundu (%d/%d). %s artık açılabilir!" % [key["name"], n, total, key["place"]]
 	return "%s bulundu (%d/%d). Diğerleri başka odalarda olmalı." % [key["name"], n, total]
+
+
+## Ekranın sağ üstünde yazan görev ("" ise görev yok).
+func current_quest() -> String:
+	if bosses.has("morvath"):
+		return ""
+	if flags.has("lenny_told"):
+		return "Morvath'ı bul"
+	if bosses.has("raven"):
+		return "Lenny'ye geri dön"
+	if flags.has("tutorial_done") and not flags.has("met_lenny"):
+		return "Speak to Lenny"
+	return ""
 
 
 func has_ability(id: String) -> bool:

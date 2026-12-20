@@ -9,7 +9,8 @@ extends SceneTree
 const T := 16.0
 const DT := 1.0 / 60.0
 ## Yetenekle açılan yerler: "oda:hedef" -> yetenek
-const GATES := {"warden_hall:b": "dash", "raven_aerie:b": "double_jump", "ice_sanctum:T": "double_jump"}
+const GATES := {"warden_hall:b": "dash", "raven_aerie:b": "double_jump", "ice_sanctum:T": "double_jump",
+	"market:c": "dash+double_jump"}
 
 var world: Node
 var game: Node
@@ -48,7 +49,7 @@ func _watch() -> void:
 		print("  [HATA] 60 dakikada bitmedi (oda: %s)" % world.room.id)
 		print("SONUC: BASARISIZ")
 		quit()
-	if player == null or world.room == null:
+	if not is_instance_valid(player) or not is_instance_valid(world) or world.room == null:
 		return
 	if game.hp < _last_hp:
 		var id: String = world.room.id
@@ -92,7 +93,7 @@ func _run() -> void:
 	print("  Ölüm: %d   Süre: %.0f sn   Ziyaret: %d oda   Sandık: %d" % [deaths, frame * DT, game.visited.size(), game.opened_chests.size()])
 	for p in problems:
 		print("  [HATA] ", p)
-	var won: bool = game.bosses.has("warden") and game.bosses.has("raven")
+	var won: bool = game.bosses.has("warden") and game.bosses.has("raven") and game.bosses.has("morvath")
 	print("SONUC: ", "TUM TESTLER GECTI" if won and problems.is_empty() else "BASARISIZ")
 	quit()
 
@@ -244,7 +245,7 @@ func _to_warden() -> void:
 
 
 func _boss(id: String, station_room: String, arena: String) -> void:
-	for attempt in 12:
+	for attempt in 30:
 		await _return_after_death(station_room)
 		var seal: Dictionary = game.KEYS[world.room.chapter]
 		if not game.flags.has(seal["seal"]):  # anahtarla mührün yanına git
@@ -261,7 +262,7 @@ func _boss(id: String, station_room: String, arena: String) -> void:
 			await _fight_raven(attempt + 1)
 		if game.bosses.has(id):
 			return
-	problems.append("%s 12 denemede yenilemedi" % id)
+	problems.append("%s 30 denemede yenilemedi" % id)
 
 
 func _chapter_two() -> void:
@@ -305,6 +306,7 @@ func _chapter_two() -> void:
 		await _door("a", "raven_aerie")
 		await _door("a", "ice_sanctum")
 		await _chest()
+	await _finale()
 
 
 func _return_after_death(room_id: String) -> void:
@@ -363,7 +365,8 @@ func _room_practice() -> void:
 
 ## Denge ayarı için: -- boss1 / boss2. Odaya ışınlanıp 6 kez dövüşür.
 func _boss_practice() -> void:
-	var second := mode == "boss2"
+	var second := mode != "boss1"
+	var third := mode == "boss3"
 	var wins := 0
 	for i in 6:
 		game.flags["tutorial_done"] = true
@@ -373,10 +376,30 @@ func _boss_practice() -> void:
 			game.abilities["dash"] = true
 			game.purchased["sharp_sword"] = 1
 			game.potions = 1
+		if third:
+			game.abilities["double_jump"] = true
+			game.max_hp = 7
+			game.potions = 2
+			game.flags["morvath_met"] = true
 		game.heal_full()
 		player._invuln = 0.0
-		world.debug_travel("raven_aerie" if second else "warden_hall")
+		world.debug_travel("throne" if third else ("raven_aerie" if second else "warden_hall"))
 		await _wait(5)
+		if third:
+			await _fight_morvath(i + 1)
+			if is_instance_valid(world) and not player.is_dead():
+				wins += 1
+			world.set("_leaving", true)
+			world.queue_free()
+			if current_scene:
+				current_scene.queue_free()
+			await _wait(5)
+			paused = false
+			world = load("res://scenes/main.tscn").instantiate()
+			root.add_child(world)
+			player = world.player
+			await _wait(5)
+			continue
 		if second:
 			await _fight_raven(i + 1)
 		else:
@@ -422,6 +445,10 @@ func _reach_test() -> void:
 			targets.append([l, l])
 		for t: Array in targets:
 			var gate: String = GATES.get(id + ":" + t[0], "")
+			if "+" in gate:
+				count += 1
+				_check_double_gate(id, t, starts, gate.split("+"))
+				continue
 			for from: String in starts:
 				if from.begins_with(t[0] + " "):
 					continue
@@ -448,6 +475,32 @@ func _reach_test() -> void:
 	print("  %d yol denendi" % count)
 	print("SONUC: ", "TUM TESTLER GECTI" if problems.is_empty() else "BASARISIZ")
 	quit()
+
+
+## İki yetenek birden isteyen yer: biri eksikken ulaşılamamalı, ikisi varken ulaşılmalı.
+func _check_double_gate(id: String, t: Array, starts: Dictionary, needed: PackedStringArray) -> void:
+	for from: String in starts:
+		if from.begins_with(t[0] + " "):
+			continue
+		for missing: String in needed:
+			game.abilities.clear()
+			for a: String in needed:
+				if a != missing:
+					game.abilities[a] = true
+			_plans.clear()
+			strict = true
+			if _reaches(starts[from], t[1]):
+				problems.append("%s: '%s' %s OLMADAN ulaşılıyor" % [id, t[0], missing])
+			strict = false
+		for a: String in needed:
+			game.abilities[a] = true
+		_plans.clear()
+		if _reaches(starts[from], t[1]):
+			print("  [OK]   %s '%s': %s birlikte gerekiyor (%s)" % [id, t[0], " + ".join(needed), from])
+		else:
+			problems.append("%s: %s -> '%s' iki yetenekle bile ulaşılamıyor" % [id, from, t[0]])
+	game.abilities.clear()
+	_plans.clear()
 
 
 func _reaches(from: Vector2i, goal: Variant) -> bool:
@@ -535,6 +588,9 @@ func _chest() -> void:
 	await _wait(60)
 	await _collect()
 	_log("sandık açıldı")
+	await _until_ready()
+	if world.room.id != id:  # altınları toplarken öldüyse geri dön
+		await _travel_path(id)
 
 
 func _collect() -> void:
@@ -854,6 +910,109 @@ func _fight_raven(attempt: int) -> void:
 		await _shot("kuzgun_zafer")
 
 
+## Son boss. Pençeden uzaklaşır, dalga ve hücumun üstünden çift zıplar, dinlenirken vurur.
+func _fight_morvath(attempt: int) -> void:
+	_log("Morvath denemesi %d" % attempt)
+	var boss: Node2D = null
+	for e in get_nodes_in_group("enemy"):
+		boss = e
+	if boss == null:
+		return
+	var began := frame
+	var jump := -1        # zıplamanın kaçıncı karesi (-1: yerde)
+	var bolt_x := 0.0
+	var was := -1
+	while is_instance_valid(boss) and boss.hp > 0 and not player.is_dead():
+		if frame - began > 60 * 300:
+			problems.append("Morvath dövüşü 5 dakikada bitmedi")
+			break
+		if world.dialog.visible:
+			_release_all()
+			await _menu_key("jump")
+			continue
+		var d := boss.global_position - player.global_position
+		var dist := absf(d.x)
+		var toward := signf(d.x)
+		var st := int(boss._state)
+		if st != was:
+			was = st
+			bolt_x = player.global_position.x + 26.0
+		var go := 0.0
+		var threat := false
+		match st:
+			0:
+				go = -1.0
+			4:
+				go = -toward if dist < 75.0 else 0.0
+			7:
+				threat = dist < 125.0 and boss._face == -toward
+			6, 5:
+				go = signf(384.0 - player.global_position.x) if absf(384.0 - player.global_position.x) > 60.0 else 0.0
+			_:
+				if st == 8 and boss._last_attack == "lightning":
+					go = signf(bolt_x - player.global_position.x) if absf(bolt_x - player.global_position.x) > 4.0 else 0.0
+				elif dist > 41.0:
+					go = toward
+				elif dist < 31.0:
+					go = -toward
+		for n in world.room.get_children():
+			if n.get_script() and n.get_script().resource_path.ends_with("shockwave.gd"):
+				var wx: float = player.global_position.x - n.global_position.x
+				if signf(wx) == n.direction and absf(wx) < 95.0:
+					threat = true
+		for p: Node2D in get_nodes_in_group("projectile"):
+			if p.global_position.distance_to(player.global_position) < 44.0:
+				_tap_attack()
+		if threat and player.is_on_floor() and jump < 0:
+			jump = 0
+		if jump >= 0:
+			jump += 1
+			_hold("jump", jump < 18 or (jump >= 21 and jump < 44))
+			if jump > 48 and player.is_on_floor():
+				jump = -1
+		if dist < 50.0 and absf(d.y) < 40.0 and st != 4:
+			if player.facing == int(toward):
+				_tap_attack()
+			else:
+				go = toward
+		_hold("move_right", go > 0.0)
+		_hold("move_left", go < 0.0)
+		if game.hp <= 2 and game.potions > 0 and (st == 9 or st == 10):
+			await _maybe_drink()
+		await _wait(1)
+	_release_all()
+	if is_instance_valid(boss) and boss.hp > 0:
+		_log("Morvath kazandı (canı %d/%d, %.0f sn)" % [boss.hp, boss.max_hp, (frame - began) * DT])
+	else:
+		_log("MORVATH YENİLDİ (%.0f sn)" % ((frame - began) * DT))
+
+
+## Kuzgundan sonra: Lenny ile konuş, tırman, Morvath'ı yen, son ekranı gör.
+func _finale() -> void:
+	await _travel_path("terrace")
+	await _travel("courtyard")
+	await _shop(["sharp_sword", "heart_1", "potion", "potion", "heart_2"])
+	if not game.flags.has("lenny_told"):
+		problems.append("Lenny, Morvath'ın yerini söylemedi")
+	for attempt in 30:
+		await _until_ready()
+		await _door("c", "throne") if world.room.id == "market" else await _travel_path("throne")
+		if world.room.id != "throne":
+			continue
+		await _fight_morvath(attempt + 1)
+		if not player.is_dead():
+			break
+	for i in 1500:  # final konuşması ve son ekran
+		if game.bosses.has("morvath"):
+			break
+		if world.dialog.visible:
+			await _menu_key("jump")
+		await _wait(1)
+	if not game.bosses.has("morvath"):
+		problems.append("Morvath 30 denemede yenilemedi")
+	await _wait(5)
+
+
 # ------------------------------------------------------------------ Yol bulma
 
 func _cellc(x: int, y: int) -> String:
@@ -913,7 +1072,7 @@ func _cell_near(p: Vector2) -> Vector2i:
 
 ## Duran bir noktadan yapılabilecek hareketler: [hedef, plan, maliyet]. hedef: hücre ya da kapı harfi.
 func _edges(c: Vector2i) -> Array:
-	var key: String = world.room.id + str(world.room.grid.hash()) + str(game.abilities.size())
+	var key: String = world.room.id + str(world.room.grid.hash()) + str(game.abilities.keys())
 	if not _plans.has(key):
 		_plans[key] = {}
 	if _plans[key].has(c):
@@ -943,6 +1102,9 @@ func _edges(c: Vector2i) -> Array:
 			if can_double:
 				for j in [24, 30, 38]:
 					_simulate(c, dir, true, 0, length, found, {"double": j})
+					if can_dash:
+						for d in [8, 16, 26, 36]:
+							_simulate(c, dir, true, 0, length, found, {"double": j, "dash": j + d})
 		if can_double:
 			for delay in [20, 30, 40]:  # önce dik yüksel, sonra yana geç
 				_simulate(c, dir, true, delay, 200, found, {"double": 24})
@@ -950,6 +1112,12 @@ func _edges(c: Vector2i) -> Array:
 			for off in [0.0, 8.0, 12.0]:
 				for late in [0, 4, 8, 12, 16, 20, 24]:
 					_simulate(c, dir, late == 0, 0, 200, found, {"off": off, "vx": 140.0, "late": late})
+					if can_double:
+						for j in [18, 30, 42]:
+							_simulate(c, dir, late == 0, 0, 200, found, {"off": off, "vx": 140.0, "late": late, "double": late + j})
+					if can_dash:
+						for d in [6, 14, 22, 30]:
+							_simulate(c, dir, late == 0, 0, 200, found, {"off": off, "vx": 140.0, "late": late, "dash": late + d})
 	var list := found.values()
 	_plans[key][c] = list
 	return list
@@ -1011,6 +1179,8 @@ func _simulate(c: Vector2i, dir: int, jump: bool, delay: int, length: int, found
 			if lands and bottom <= floor_y + 8.0:
 				p.y = floor_y - 11.0
 				if left_ground:
+					if absf(v.x) > 145.0:  # atılımla inince biraz kayar
+						p.x += signf(v.x) * v.x * v.x / (2.0 * player.ground_decel)
 					var cell := Vector2i(floori(p.x / T), row - 1)
 					# kenara kıl payı basan inişlere güvenme
 					if _standable(cell.x, cell.y):
@@ -1097,6 +1267,8 @@ func _step(is_goal: Callable) -> bool:
 		if i > 3 and player.is_on_floor() and (plan["jump"] or _cell().y != start.y):
 			break
 	_release_all()
+	while player.is_on_floor() and absf(player.velocity.x) > 5.0:  # tamamen dur
+		await _wait(1)
 	await _wait(2)
 	return true
 
@@ -1205,6 +1377,8 @@ func _land() -> void:
 func _until_ready() -> void:
 	_release_all()
 	for i in 600:
+		if world.game_over_menu.visible:
+			world._on_game_over_chosen(0)
 		if not world._busy and not player.is_dead() and not paused:
 			break
 		await _wait(1)

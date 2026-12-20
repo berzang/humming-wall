@@ -3,7 +3,7 @@ extends Interactable
 
 const LINES := [
 	"Elara'nın tacı... Kırılmamış. Bilerek bırakılmış.",
-	"İçine kazınmış: 'Fırtınanın kalbine gidiyoruz. Yeminini unutma.'",
+	"İçine kazınmış: 'Fırtına her şeyin başladığı yere dönüyor. Yeminini unutma.'",
 	"Dayan Elara. Geliyorum.",
 ]
 

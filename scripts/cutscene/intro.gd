@@ -31,11 +31,15 @@ var _title_box: VBoxContainer
 var _menu_box: VBoxContainer
 var _menu: Array = []          ## [kimlik, yazı]
 var _menu_index := 0
+var _sound_menu: SoundMenu
 
 
 func _ready() -> void:
 	_build_world()
 	_build_ui()
+	_sound_menu = SoundMenu.new()
+	add_child(_sound_menu)
+	Sound.music("title")
 	_refresh_hints()
 	InputSetup.device_changed.connect(_refresh_hints)
 	if Game.has_save():
@@ -137,6 +141,7 @@ func _darken_sky() -> void:
 
 func _lightning() -> void:
 	_flash.color.a = 0.85
+	Sound.play("thunder")
 	create_tween().tween_property(_flash, "color:a", 0.0, 0.25)
 	_shake(6.0, 0.4)
 
@@ -175,9 +180,9 @@ func _show_title() -> void:
 
 func _main_menu() -> void:
 	if Game.has_save():
-		_set_menu([["continue", "Devam Et"], ["ask_new", "Yeni Oyun"], ["exit", "Çıkış"]])
+		_set_menu([["continue", "Devam Et"], ["ask_new", "Yeni Oyun"], ["sound", "Ses"], ["exit", "Çıkış"]])
 	else:
-		_set_menu([["new", "Yeni Oyun"], ["exit", "Çıkış"]])
+		_set_menu([["new", "Yeni Oyun"], ["sound", "Ses"], ["exit", "Çıkış"]])
 
 
 func _set_menu(items: Array) -> void:
@@ -199,6 +204,7 @@ func _refresh_menu() -> void:
 
 
 func _move_menu(step: int) -> void:
+	Sound.play("menu")
 	_menu_index = wrapi(_menu_index + step, 0, _menu.size())
 	if _menu[_menu_index][0] == "":  # sadece yazı olan satır
 		_menu_index = wrapi(_menu_index + step, 0, _menu.size())
@@ -216,6 +222,8 @@ func _choose() -> void:
 			_move_menu(1)
 		"back":
 			_main_menu()
+		"sound":
+			_sound_menu.open_sound()
 		"exit":
 			get_tree().quit()
 

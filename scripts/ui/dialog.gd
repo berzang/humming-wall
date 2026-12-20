@@ -41,6 +41,7 @@ func _ready() -> void:
 	add_child(_text)
 
 
+## Satırlar yazı ya da [konuşan, yazı] olabilir (birden fazla kişi konuşuyorsa).
 func open(speaker: String, lines: Array) -> void:
 	_lines = lines
 	_index = 0
@@ -51,7 +52,12 @@ func open(speaker: String, lines: Array) -> void:
 
 
 func _show_line() -> void:
-	_text.text = _lines[_index]
+	var line: Variant = _lines[_index]
+	if line is Array:
+		_name.text = line[0]
+		_text.text = line[1]
+	else:
+		_text.text = line
 	_text.visible_characters = 0
 	_shown = 0.0
 

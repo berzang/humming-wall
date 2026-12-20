@@ -15,9 +15,12 @@ var _boss_hp := 0.0
 var _boss_hp_shown := 0.0
 var _boss_max := 1.0
 var _boss_alpha := 0.0
+var _boss_tween: Tween
 var _hint: Label
 var _quest_alpha := 0.0
 var _quest_done := 0.0   ## Görev bitince yeşil kalıp sönmeden önceki süre
+var _quest_text := ""
+var _last_state := []     ## Son çizilen değerler: değişmediyse yeniden çizilmez
 
 
 func _ready() -> void:
@@ -65,20 +68,27 @@ func _process(delta: float) -> void:
 	var speed := maxf(30.0, absf(Game.gold - _gold_shown) * 5.0)
 	_gold_shown = move_toward(_gold_shown, Game.gold, speed * delta)
 	_gold_bump = maxf(_gold_bump - delta, 0.0)
-	# İlk görev: eğitim bitince Lenny ile tanış
-	var active: bool = Game.flags.has("tutorial_done") and not Game.flags.has("met_lenny")
-	if active:
+	# Görev kutusu: biten görev 2 saniye yeşil kalır, sonra sıradaki görev yazılır
+	var quest: String = Game.current_quest()
+	if quest == _quest_text and quest != "":
 		_quest_done = 2.0
 	else:
 		_quest_done = maxf(_quest_done - delta, 0.0)
-	_quest_alpha = move_toward(_quest_alpha, 1.0 if active or _quest_done > 0.0 else 0.0, delta * 1.5)
+		if _quest_done <= 0.0 and quest != "":
+			_quest_text = quest
+	_quest_alpha = move_toward(_quest_alpha, 1.0 if _quest_done > 0.0 else 0.0, delta * 1.5)
 	_boss_hp_shown = move_toward(_boss_hp_shown, _boss_hp, maxf(4.0, absf(_boss_hp_shown - _boss_hp) * 3.0) * delta)
 	var k := func(a: String) -> String: return InputSetup.prompt(a)
 	_hint.text = "%s: saldır   %s: zıpla   " % [k.call("attack"), k.call("jump")] \
 			+ ("%s: atıl   " % k.call("dash") if Game.has_ability("dash") else "") \
 			+ ("%s: iksir   " % k.call("potion") if Game.potions > 0 else "") \
 			+ "%s: etkileşim   %s: harita   %s: menü" % [k.call("interact"), k.call("map"), InputSetup.fmt("{menu}")]
-	_canvas.queue_redraw()
+	# Sadece gösterilen bir değer değişince yeniden çiz
+	var state := [_gold_shown, _gold_bump, _quest_alpha, _quest_text, quest, _boss_hp_shown, _boss_hp, _boss_alpha,
+			Game.hp, Game.max_hp, Game.potions, Game.purchased.size(), Game.chapter, Game.flags.size(), InputSetup.using_pad]
+	if state != _last_state:
+		_last_state = state
+		_canvas.queue_redraw()
 
 
 func show_room_title(text: String) -> void:
@@ -144,7 +154,7 @@ func show_boss(boss_name: String, hp: int, max_hp: int) -> void:
 	_boss_max = maxf(max_hp, 1)
 	_boss_hp = hp
 	_boss_hp_shown = hp
-	create_tween().tween_property(self, "_boss_alpha", 1.0, 0.8)
+	_fade_boss_bar(1.0)
 	show_room_title(boss_name)
 
 
@@ -154,7 +164,14 @@ func update_boss(hp: int, _max_hp: int) -> void:
 
 func hide_boss() -> void:
 	_boss_hp = 0.0
-	create_tween().tween_property(self, "_boss_alpha", 0.0, 1.0)
+	_fade_boss_bar(0.0)
+
+
+func _fade_boss_bar(alpha: float) -> void:
+	if _boss_tween:
+		_boss_tween.kill()  # önceki geçiş bitmediyse karışmasın
+	_boss_tween = create_tween()
+	_boss_tween.tween_property(self, "_boss_alpha", alpha, 0.8)
 
 
 func _draw_hud() -> void:
@@ -198,7 +215,7 @@ func _draw_hud() -> void:
 			c.draw_line(kp, kp + Vector2(0, 6), kc, 1.3)
 			c.draw_line(kp + Vector2(0, 5), kp + Vector2(2.4, 5), kc, 1.2)
 	if _quest_alpha > 0.01:
-		_draw_quest(c, "Speak to Lenny", Game.flags.has("met_lenny"), _quest_alpha)
+		_draw_quest(c, _quest_text, Game.current_quest() != _quest_text, _quest_alpha)
 	# Boss can çubuğu
 	if _boss_alpha > 0.01:
 		var a := _boss_alpha

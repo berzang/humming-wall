@@ -19,6 +19,7 @@ func _ready() -> void:
 	add_child(Art.make_light(Game.KEYS[chapter]["color"], 70.0, 1.1))
 	body_entered.connect(func(body: Node2D) -> void:
 		if body is Player:
+			Sound.play("heal")
 			get_tree().call_group("hud", "show_toast", Game.collect_piece(chapter, room_id), 4.5)
 			queue_free()
 	)

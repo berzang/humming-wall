@@ -56,6 +56,7 @@ func _physics_process(_delta: float) -> void:
 
 func _collect() -> void:
 	Game.add_gold(value)
+	Sound.play("coin")
 	var spark := CPUParticles2D.new()
 	spark.position = position
 	spark.one_shot = true

@@ -33,6 +33,14 @@ func _ready() -> void:
 	add_child(glow)
 
 
+## Görüş kontrolü: menzilde mi ve araya duvar giriyor mu? (RayCast)
+func can_see(target: Node2D, sight_range: float) -> bool:
+	if global_position.distance_to(target.global_position) > sight_range:
+		return false
+	var ray := PhysicsRayQueryParameters2D.create(global_position, target.global_position, LAYER_WORLD)
+	return get_world_2d().direct_space_state.intersect_ray(ray).is_empty()
+
+
 func is_alive() -> bool:
 	return _alive
 

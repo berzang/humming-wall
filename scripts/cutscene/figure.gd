@@ -14,6 +14,7 @@ enum Kind { KNIGHT, PRINCESS, VILLAIN }
 @export var bob_speed := 2.0
 
 var walking := false
+var crown := true    ## Prensesin tacı (kafesteyken yok)
 var sway := 0.0      ## -1..1: ileri koşarken pelerin geriye savrulur
 var airborne := false
 var vertical := 0.0  ## -1 yükseliyor .. 1 düşüyor (bacak ve pelerin duruşu)
@@ -209,6 +210,8 @@ func _draw_princess(o: Vector2) -> void:
 	_poly(o, Art.ellipse(Vector2(-0.2, -20.3), Vector2(3.9, 3.0), 14, PI, TAU), HAIR)
 	draw_circle(o + Vector2(1.8, -19.4), 0.55, Color(0.15, 0.1, 0.15))
 	draw_circle(o + Vector2(2.2, -18.2), 0.8, Color(1.0, 0.6, 0.65, 0.5))
+	if not crown:
+		return
 	_poly(o, PackedVector2Array([Vector2(-2.5, -22.8), Vector2(2.5, -22.8), Vector2(2.8, -25.6), Vector2(1.3, -24.2),
 			Vector2(0, -26.2), Vector2(-1.3, -24.2), Vector2(-2.8, -25.6)]), GOLD)
 	draw_circle(o + Vector2(0, -23.6), 0.7, Color(0.9, 0.15, 0.3))

@@ -1,17 +1,25 @@
 extends Enemy
-## Gölge Yarasası: yuvasının etrafında süzülür, oyuncu yaklaşınca üstüne uçar.
+## Gölge Yarasası. Üç durumu var:
+##   PATROL: yuvasının etrafında süzülür.
+##   CHASE:  oyuncuyu görünce kovalar. Araya duvar girerse A* ile etrafından dolaşır, bulamazsa yuvasına döner.
+##   FLEE:   canı 1'e inince kısa süre kaçar, sonra yeniden saldırır.
+## Ayarlar: resources/flyer.tres
 
-const SPEED := 55.0
 const ACCEL := 220.0
-const AGGRO_RANGE := 150.0
+
+enum S { PATROL, CHASE, FLEE }
+
+var stats: EnemyStats = preload("res://resources/flyer.tres")
+var _state := S.PATROL
+var _timer := 0.0
 
 var _home := Vector2.ZERO
 var _face := 1.0
 
 
 func _init() -> void:
-	max_hp = 2
-	gold_drop = 2
+	max_hp = stats.max_hp
+	gold_drop = stats.gold_drop
 	contact_damage = 1
 	knockback_strength = 230.0
 	body_color = Color(0.22, 0.12, 0.28)
@@ -32,12 +40,35 @@ func _physics_process(delta: float) -> void:
 	_tick(delta)
 	if not _alive:
 		return
-	var target := _home + Vector2(sin(_t * 1.3) * 14.0, sin(_t * 2.1) * 6.0)
+	_timer -= delta
 	var player := get_tree().get_first_node_in_group("player") as Node2D
-	if player and player.global_position.distance_to(global_position) < AGGRO_RANGE:
-		target = player.global_position + Vector2(0, -4)
+	var sees := player != null and can_see(player, stats.sight_range)
+	var target := _home + Vector2(sin(_t * 1.3) * 14.0, sin(_t * 2.1) * 6.0)
+
+	match _state:
+		S.PATROL:
+			if global_position.distance_to(_home) > 40.0:
+				target = _next_step(_home)
+			if sees:
+				_state = S.CHASE
+				_timer = stats.memory_time
+		S.CHASE:
+			if sees:
+				_timer = stats.memory_time  # gördükçe süre yenilenir
+				target = player.global_position + Vector2(0, -4)
+			elif player == null or _timer <= 0.0:
+				_state = S.PATROL  # izini kaybetti
+			else:
+				target = _next_step(player.global_position)
+		S.FLEE:
+			if player:
+				target = global_position + (global_position - player.global_position)
+			if _timer <= 0.0:
+				_state = S.CHASE
+				_timer = stats.memory_time
+
 	var to_target := target - global_position
-	var desired := to_target.normalized() * SPEED if to_target.length() > 2.0 else Vector2.ZERO
+	var desired := to_target.normalized() * stats.speed if to_target.length() > 2.0 else Vector2.ZERO
 
 	if _knock != Vector2.ZERO:
 		velocity = _knock
@@ -46,6 +77,22 @@ func _physics_process(delta: float) -> void:
 	if absf(velocity.x) > 5.0:
 		_face = signf(velocity.x)
 	move_and_slide()
+
+
+## Duvarların etrafından dolaşan yoldaki (A*) bir sonraki nokta.
+func _next_step(goal: Vector2) -> Vector2:
+	var room := get_parent() as Room
+	if room == null:
+		return goal
+	var path := room.find_path(global_position, goal)
+	return path[1] if path.size() > 1 else goal
+
+
+func take_hit(damage: int, dir: Vector2) -> void:
+	super(damage, dir)
+	if _alive and hp == 1:
+		_state = S.FLEE
+		_timer = stats.flee_time
 
 
 func _draw() -> void:

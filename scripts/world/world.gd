@@ -25,6 +25,9 @@ var keys_menu: ListMenu
 var _leaving := false
 var dialog: CanvasLayer
 var _autosave := 0.0
+var game_over_menu: ListMenu
+var sound_menu: SoundMenu
+var _shop_after_talk := false  ## Lenny ile konuşma bitince dükkân açılsın
 var _map_from_pause := false  ## Harita Esc menüsünden açıldı: kapanınca menüye dön
 
 
@@ -63,7 +66,11 @@ func _build_ui() -> void:
 
 	dialog = DialogScript.new()
 	add_child(dialog)
-	dialog.finished.connect(open_shop)
+	dialog.finished.connect(func() -> void:
+		if _shop_after_talk:
+			_shop_after_talk = false
+			open_shop()
+	)
 	_shop_menu = ListMenu.new()
 	add_child(_shop_menu)
 	_shop_menu.chosen.connect(_on_shop_chosen)
@@ -73,6 +80,19 @@ func _build_ui() -> void:
 	pause_menu = ListMenu.new()
 	add_child(pause_menu)
 	pause_menu.chosen.connect(_on_pause_chosen)
+	game_over_menu = ListMenu.new()
+	add_child(game_over_menu)
+	game_over_menu.chosen.connect(_on_game_over_chosen)
+	game_over_menu.closed.connect(func() -> void:
+		if not _leaving:
+			_respawn()
+	)
+	sound_menu = SoundMenu.new()
+	add_child(sound_menu)
+	sound_menu.closed.connect(func() -> void:
+		if not _leaving:
+			open_pause()
+	)
 	keys_menu = ListMenu.new()
 	add_child(keys_menu)
 	keys_menu.chosen.connect(_on_keys_chosen)
@@ -136,6 +156,9 @@ func _load_room(room_id: String, door: String, at_station := false) -> void:
 
 	hud.clear_toast()
 	hud.hide_boss()  # dövüş ortasında ölünce / çıkınca can çubuğu kalmasın
+	play_room_music()
+	if room.data.has("respawn"):
+		Game.respawn_room = room.data["respawn"]  # son boss'ta ölünce yakındaki durağa dön
 	var first_visit := not Game.visited.has(room_id)
 	Game.visited[room_id] = true
 	Game.chapter = room.chapter
@@ -175,6 +198,7 @@ func _load_room(room_id: String, door: String, at_station := false) -> void:
 func _physics_process(delta: float) -> void:
 	_door_block = maxf(_door_block - delta, 0.0)
 	_autosave += delta
+	Game.play_time += delta
 	if _autosave > 10.0:
 		_autosave = 0.0
 		Game.save_game()
@@ -215,11 +239,44 @@ func _transition(load_fn: Callable, fade_out := 0.18, fade_in := 0.25, hold := 0
 	)
 
 
+func play_room_music() -> void:
+	if room.style == "storm":
+		Sound.music("title" if Game.bosses.has("morvath") else "")  # Morvath'tan önce sessizlik
+	else:
+		Sound.music("crystal" if room.chapter == 2 else "castle")
+
+
+## Can bitti: "Oyun Bitti" ekranı açılır.
 func _on_player_died() -> void:
 	_busy = true
+	Game.deaths += 1
+	Sound.music("")
+	await get_tree().create_timer(0.5).timeout
+	await get_tree().physics_frame  # menü fizik karesinde açılsın (yoksa havadaki altınlar için motor uyarı basıyor)
+	game_over_menu.open("OYUN BİTTİ", "Yeminin henüz tamamlanmadı.", [
+		{"text": "Son Duraktan Devam", "enabled": true, "note": "Altınların ve eşyaların sende kalır."},
+		{"text": "Başlık Ekranı", "enabled": true, "note": "İlerlemen kaydedilir."},
+	], "Yukarı/Aşağı: seç    {ok}: onayla")
+
+
+func _on_game_over_chosen(index: int) -> void:
+	if index == 0:
+		game_over_menu.close()  # kapanınca _respawn() çağrılır
+	else:
+		_go_to_title(game_over_menu)
+
+
+func _go_to_title(menu: ListMenu) -> void:
+	_leaving = true
+	menu.close()
+	Game.save_game()
+	get_tree().change_scene_to_file("res://scenes/intro.tscn")
+
+
+## Son durakta dolu canla yeniden başlar.
+func _respawn() -> void:
 	var t := create_tween()
-	t.tween_interval(0.3)
-	t.tween_property(_fade, "color:a", 1.0, 0.6)
+	t.tween_property(_fade, "color:a", 1.0, 0.4)
 	t.tween_callback(func() -> void:
 		Game.heal_full()
 		player.revive()
@@ -235,15 +292,74 @@ func _on_player_died() -> void:
 func talk_to_merchant() -> void:
 	if get_tree().paused or _busy:
 		return
+	if Game.bosses.has("raven") and not Game.flags.has("lenny_told"):
+		_lenny_tells_secret()
+		return
 	if Game.flags.has("met_lenny"):
 		open_shop()
 		return
+	_shop_after_talk = true
 	Game.flags["met_lenny"] = true
 	dialog.open("Lenny", [
 		"Vay, buralarda canlı bir yüz! Ben Lenny. Bu kalenin son tüccarı.",
 		"Yaratıklar altın düşürür, sandıklar da altın doludur. Topladıkça bana gel, dükkânımdan alışveriş yapabilirsin.",
 		"Kılıcını bilerim, canını artırırım. İksir de satarım: zor anında %s ile içersin. Haydi, bir bak!" % InputSetup.prompt("potion"),
 	])
+
+
+## 2. boss'tan sonra Lenny, Morvath'ın yerini söyler (haritada da işaretlenir).
+func _lenny_tells_secret() -> void:
+	Game.flags["met_lenny"] = true
+	Game.flags["lenny_told"] = true
+	Game.save_game()
+	_shop_after_talk = true
+	dialog.open("Lenny", [
+		"Döndün! Sırtındaki o parıltı... Kuzgunun kanatları artık senin demek.",
+		"Sana bir şey söylemeliyim. Geceleri tavanımdan ayak sesleri geliyor. Fare sanıyordum... Meğer Morvath'mış.",
+		"Dükkânımın en tepesinde, sol üstte bir kapı var. Oraya sadece kanatla çıkılmaz, gölge gibi atılman da gerekir.",
+		"Haritana işaretledim. Prenses orada, hemen üstümüzde. Hazırlığını yap, sonra git onu getir!",
+	])
+
+
+## Konuşma kutusunu açar ve bitmesini bekler. Satırlar: [konuşan, yazı]
+func say(lines: Array) -> void:
+	dialog.open("", lines)
+	await dialog.finished
+
+
+## Son boss yenildi: kafes kırılır, gün doğar, Elara ile konuşulur ve son ekrana geçilir.
+func morvath_defeated() -> void:
+	_busy = true
+	player.safe = true
+	player.input_enabled = false
+	hud.hide_boss()
+	Sound.music("title")
+	var cage := get_tree().get_first_node_in_group("cage")
+	await cage.break_open().finished
+	# Ekran kararırken şövalyeyi Elara'nın yanına getir, sonra gün doğsun
+	await create_tween().tween_property(_fade, "color:a", 1.0, 0.4).finished
+	room.unlock_doors()
+	player.place_at(Vector2(cage.global_position.x + 34.0, 22 * Room.TILE - 11), "")
+	player.facing = -1
+	create_tween().tween_property(_fade, "color:a", 0.0, 0.6)
+	await room.make_dawn().finished
+	var lines := [
+		["Elara", "Geldin... Yeminini unutmadın."],
+		["Şövalye", "Bir an bile unutmadım."],
+	]
+	if Game.flags.has("elara_crown"):
+		cage.elara.crown = true
+		lines.append(["Şövalye", "Bu sana ait. Terasta bulmuştum."])
+		lines.append(["Elara", "Tacım! Onu bulacağını biliyordum, bu yüzden bırakmıştım."])
+	lines.append(["Elara", "Bak, güneş doğuyor. Haydi, eve dönelim."])
+	await say(lines)
+	var t := create_tween()
+	t.tween_property(_fade, "color:a", 1.0, 1.5)
+	await t.finished
+	Game.bosses["morvath"] = true
+	Game.heal_full()
+	Game.save_game()
+	get_tree().change_scene_to_file("res://scenes/ending.tscn")
 
 
 func open_shop() -> void:
@@ -349,6 +465,7 @@ func open_pause() -> void:
 		{"text": "Devam Et", "enabled": true},
 		{"text": "Harita", "enabled": true, "right": InputSetup.prompt("map"), "note": "Gezdiğin yerleri gör."},
 		{"text": "Kontroller", "enabled": true, "note": "Klavye tuşlarını ve oyun kolu düğmelerini gör, değiştir."},
+		{"text": "Ses", "enabled": true, "note": "Müzik ve efekt sesini ayarla."},
 		{"text": "Başlık Ekranına Dön", "enabled": true, "note": "İlerlemen kaydedilir. Devam edince son durağından başlarsın."},
 		{"text": "Oyundan Çık", "enabled": true, "note": "İlerlemen kaydedilir. Devam edince son durağından başlarsın."},
 	], "Yukarı/Aşağı: seç    {ok}: onayla    {geri}: devam et")
@@ -370,10 +487,11 @@ func _on_pause_chosen(index: int) -> void:
 		3:
 			_leaving = true
 			pause_menu.close()
-			Game.save_game()
-			get_tree().paused = false
-			get_tree().change_scene_to_file("res://scenes/intro.tscn")
+			_leaving = false
+			sound_menu.open_sound()
 		4:
+			_go_to_title(pause_menu)
+		5:
 			Game.save_game()
 			get_tree().quit()
 

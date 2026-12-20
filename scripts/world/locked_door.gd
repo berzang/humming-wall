@@ -16,6 +16,7 @@ var _swing := 0.0      ## 0..1: kapı kanadı açılır
 func open(from: Vector2) -> Tween:
 	_key_from = from
 	_key = 0.0
+	Sound.play("door")
 	var t := create_tween()
 	t.tween_property(self, "_key", 1.0, 0.28).set_trans(Tween.TRANS_SINE)
 	t.tween_property(self, "_turn", 1.0, 0.14)

@@ -30,6 +30,13 @@ func _initialize() -> void:
 			e.position = Vector2(30 + k * 90, 300)
 			holder.add_child(e)
 			_enemies.append(e)
+	for k in 12:  # son boss: her durumu bir kez çiz
+		var m: Node2D = load("res://scenes/morvath.tscn").instantiate()
+		m.position = Vector2(30 + k * 50, 200)
+		holder.add_child(m)
+		m._state = k
+		m._claw_fx = 0.2
+		m.set_physics_process(false)
 	_run()
 
 

@@ -7,6 +7,7 @@ extends CanvasLayer
 
 signal chosen(index: int)
 signal closed
+signal adjusted(index: int, step: int)  ## Sağ / sol basıldı (ses ayarı)
 
 const Icons := preload("res://scripts/art/icons.gd")
 const COLOR_GOLD := Color(0.96, 0.84, 0.5)
@@ -225,7 +226,12 @@ func _input(event: InputEvent) -> void:
 	var dir: int = InputSetup.menu_dir(event)
 	if dir != 0:
 		_move(dir)
+	elif InputSetup.pressed(event, "move_left", true):
+		adjusted.emit(_index, -1)
+	elif InputSetup.pressed(event, "move_right", true):
+		adjusted.emit(_index, 1)
 	elif InputSetup.menu_accept(event):
+		Sound.play("menu")
 		if _items.size() > 0:
 			if _items[_index]["enabled"]:
 				chosen.emit(_index)
@@ -242,6 +248,7 @@ func _move(step: int) -> void:
 	if _items.is_empty():
 		return
 	_index = wrapi(_index + step, 0, _items.size())
+	Sound.play("menu")
 	_refresh()
 
 

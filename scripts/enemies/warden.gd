@@ -154,6 +154,8 @@ func _choose_attack(player: Node2D) -> void:
 
 
 func _start_fight() -> void:
+	Sound.music("boss")
+	Sound.play("roar")
 	_go(S.ROAR, 1.4)
 	_shake(4.0, 0.8)
 	get_tree().call_group("room", "lock_doors")
@@ -169,6 +171,7 @@ func _leap_at(player: Node2D) -> void:
 
 
 func _slam() -> void:
+	Sound.play("slam")
 	_shake(6.0, 0.4)
 	for dir: float in [-1.0, 1.0]:
 		var wave: Node2D = ShockwaveScript.new()
@@ -228,6 +231,7 @@ func _finish_death() -> void:
 	Game.bosses[BOSS_ID] = true
 	Game.abilities["dash"] = true
 	get_tree().call_group("hud", "hide_boss")
+	get_tree().call_group("world", "play_room_music")
 	get_tree().call_group("hud", "show_lines", [
 		"Yeni yetenek: GÖLGE ATILIMI  —  %s ile atıl, havada da kullanabilirsin" % InputSetup.prompt("dash")])
 	get_tree().call_group("room", "unlock_doors")
