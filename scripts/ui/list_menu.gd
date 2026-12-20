@@ -2,6 +2,7 @@ class_name ListMenu
 extends CanvasLayer
 ## Dikey liste menüsü (market ve vagon durağı kullanır). Açıkken oyun durur.
 ## Öğeler: {"text": String, "right": String, "enabled": bool, "note": String}
+## İsteğe bağlı: "cols": [String...] sağda eşit genişlikte sütunlar (başlıkları: header).
 ## İsteğe bağlı: "icon": eşya kimliği (Icons.item), "owned": true ise ikonun üstüne yeşil tik konur.
 
 signal chosen(index: int)
@@ -21,7 +22,10 @@ var _note: Label
 var _message: Label
 var _footer: Label
 var _msg_tween: Tween
-var _capture := Callable()  ## Doluysa bir sonraki tuş basışı buna gönderilir (tuş atama)
+var _capture := Callable()  ## Doluysa bir sonraki tuş/düğme basışı buna gönderilir (tuş atama)
+var _footer_text := ""      ## InputSetup.fmt şablonu
+var _held := 0.0            ## Kolda yön basılı tutulma süresi
+var header: Array = []      ## Sütun başlıkları (boşsa gösterilmez)
 
 
 func _init() -> void:
@@ -79,12 +83,26 @@ func _ready() -> void:
 	_footer = _label(8, Color(0.55, 0.55, 0.6))
 	_footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(_footer)
+	InputSetup.device_changed.connect(func() -> void: _footer.text = InputSetup.fmt(_footer_text))
+
+
+## Kolda yön basılı tutulunca liste kaymaya devam etsin (klavyede bunu tuş tekrarı yapar).
+func _process(delta: float) -> void:
+	var dir: int = InputSetup.pad_held_dir() if visible and not _capture.is_valid() else 0
+	if dir == 0:
+		_held = 0.0
+		return
+	_held += delta
+	if _held >= 0.45:
+		_held -= 0.11
+		_move(dir)
 
 
 func open(title: String, subtitle: String, items: Array, footer: String) -> void:
 	_title.text = title
 	_subtitle.text = subtitle
-	_footer.text = footer
+	_footer_text = footer
+	_footer.text = InputSetup.fmt(footer)
 	_message.modulate.a = 0.0
 	_index = 0
 	set_items(items)
@@ -132,6 +150,18 @@ func _refresh() -> void:
 		return
 	for child in _list.get_children():
 		child.queue_free()
+	# Sütunlu liste (Kontroller) uzundur: ekrana sığsın diye satırlar sıkı
+	var compact := not header.is_empty()
+	var font_size := 10 if compact else 12
+	_list.add_theme_constant_override("separation", 1 if compact else 3)
+	if compact:
+		var head := HBoxContainer.new()
+		var gap := Control.new()
+		gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		head.add_child(gap)
+		for text: String in header:
+			head.add_child(_column(text, Color(0.6, 0.62, 0.7)))
+		_list.add_child(head)
 	for i in _items.size():
 		var item: Dictionary = _items[i]
 		var row := HBoxContainer.new()
@@ -139,9 +169,9 @@ func _refresh() -> void:
 		var color := COLOR_DISABLED
 		if item["enabled"]:
 			color = COLOR_GOLD if selected else COLOR_TEXT
-		var left := _label(12, color)
+		var left := _label(font_size, color)
 		left.text = str(item["text"])
-		var mark := _label(12, color)
+		var mark := _label(font_size, color)
 		mark.text = "›" if selected else ""
 		mark.custom_minimum_size = Vector2(8, 0)
 		row.add_child(mark)
@@ -156,15 +186,26 @@ func _refresh() -> void:
 			row.add_child(icon)
 		left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(left)
-		var right := _label(11, color.darkened(0.1) if item["enabled"] else COLOR_DISABLED)
+		var right := _label(font_size - 1, color.darkened(0.1) if item["enabled"] else COLOR_DISABLED)
 		right.text = str(item.get("right", ""))
 		row.add_child(right)
+		for text: String in item.get("cols", []):
+			row.add_child(_column(text, right.get_theme_color("font_color")))
 		_list.add_child(row)
 	_note.text = str(_items[_index].get("note", "")) if _items.size() > 0 else ""
 
 
-## Bir sonraki tuş basışını yakalar; callback(fiziksel_tuş_kodu) çağrılır, Esc ile iptal edilirse -1.
-func capture_key(callback: Callable) -> void:
+func _column(text: String, color: Color) -> Label:
+	var c := _label(10, color)
+	c.text = text
+	c.custom_minimum_size = Vector2(92, 0)
+	c.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return c
+
+
+## Bir sonraki klavye tuşunu ya da kol düğmesini yakalar ve callback(olay) çağırır.
+## Esc / Start ile iptal edilirse callback(null).
+func capture_input(callback: Callable) -> void:
 	_capture = callback
 
 
@@ -172,24 +213,25 @@ func _input(event: InputEvent) -> void:
 	if not visible:
 		return
 	if _capture.is_valid():
-		if event is InputEventKey and event.pressed and not event.echo:
+		var key: bool = event is InputEventKey and event.pressed and not event.echo
+		var pad: int = InputSetup.pad_code_of(event)
+		if key or pad >= 0:
 			var cb := _capture
 			_capture = Callable()
-			var code: int = event.physical_keycode if event.physical_keycode != 0 else event.keycode
-			cb.call(-1 if code == KEY_ESCAPE else code)
+			var cancelled: bool = pad == JOY_BUTTON_START or (key and KEY_ESCAPE in [event.physical_keycode, event.keycode])
+			cb.call(null if cancelled else event)
 		get_viewport().set_input_as_handled()
 		return
-	if event.is_action_pressed("move_up", true) or event.is_action_pressed("ui_up", true):
-		_move(-1)
-	elif event.is_action_pressed("move_down", true) or event.is_action_pressed("ui_down", true):
-		_move(1)
-	elif event.is_action_pressed("jump") or event.is_action_pressed("ui_accept") or event.is_action_pressed("attack"):
+	var dir: int = InputSetup.menu_dir(event)
+	if dir != 0:
+		_move(dir)
+	elif InputSetup.menu_accept(event):
 		if _items.size() > 0:
 			if _items[_index]["enabled"]:
 				chosen.emit(_index)
 			else:
 				show_message("Bu seçilemez.", Color(1, 0.5, 0.5))
-	elif event.is_action_pressed("quit") or event.is_action_pressed("ui_cancel") or event.is_action_pressed("map"):
+	elif InputSetup.menu_cancel(event) or InputSetup.pressed(event, "map"):
 		close()
 	else:
 		return

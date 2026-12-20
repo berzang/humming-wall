@@ -1,7 +1,12 @@
 extends Node
-## Tuş atamaları (autoload "InputSetup").
+## Tuş ve kol (gamepad) atamaları (autoload "InputSetup").
 ## Varsayılanlar ACTIONS sözlüğünde. Oyuncu Esc menüsünden değiştirdiklerini user://controls.cfg
 ## dosyasına kaydeder; oyun açılınca bu dosya yüklenir.
+
+## Son kullanılan cihaz değişti (klavye <-> kol): ekrandaki tuş adları yenilensin.
+signal device_changed
+## Oynanan kolun bağlantısı koptu.
+signal pad_lost
 
 const SAVE_PATH := "user://controls.cfg"
 
@@ -45,6 +50,40 @@ const REBINDABLE := [
 	["map", "Harita"],
 ]
 
+## Kolda değiştirilebilen eylemler. Hareket hep sol çubuk + yön tuşlarındadır, Start hep menüdür.
+const PAD_REBINDABLE := ["jump", "attack", "dash", "potion", "interact", "map"]
+
+## Kol atamaları tek sayıyla tutulur: düğme = düğme numarası, tetik = PAD_AXIS + eksen numarası.
+const PAD_AXIS := 100
+const PAD_DPAD := {
+	JOY_BUTTON_DPAD_UP: "Yukarı", JOY_BUTTON_DPAD_DOWN: "Aşağı",
+	JOY_BUTTON_DPAD_LEFT: "Sol", JOY_BUTTON_DPAD_RIGHT: "Sağ",
+}
+## Düğme adları: [Xbox, PlayStation, Nintendo]
+const PAD_NAMES := {
+	JOY_BUTTON_A: ["A", "Çarpı", "B"],
+	JOY_BUTTON_B: ["B", "Daire", "A"],
+	JOY_BUTTON_X: ["X", "Kare", "Y"],
+	JOY_BUTTON_Y: ["Y", "Üçgen", "X"],
+	JOY_BUTTON_LEFT_SHOULDER: ["LB", "L1", "L"],
+	JOY_BUTTON_RIGHT_SHOULDER: ["RB", "R1", "R"],
+	JOY_BUTTON_LEFT_STICK: ["LS", "L3", "LS"],
+	JOY_BUTTON_RIGHT_STICK: ["RS", "R3", "RS"],
+	JOY_BUTTON_BACK: ["View", "Create", "-"],
+	JOY_BUTTON_START: ["Start", "Options", "+"],
+	PAD_AXIS + JOY_AXIS_TRIGGER_LEFT: ["LT", "L2", "ZL"],
+	PAD_AXIS + JOY_AXIS_TRIGGER_RIGHT: ["RT", "R2", "ZR"],
+}
+## Atama yer değiştirirken boşta kalan eyleme verilecek düğmeler (sırayla denenir).
+const PAD_SPARE := [JOY_BUTTON_B, JOY_BUTTON_RIGHT_SHOULDER, PAD_AXIS + JOY_AXIS_TRIGGER_LEFT,
+	JOY_BUTTON_BACK, JOY_BUTTON_LEFT_STICK, JOY_BUTTON_RIGHT_STICK,
+	JOY_BUTTON_A, JOY_BUTTON_X, JOY_BUTTON_Y, JOY_BUTTON_LEFT_SHOULDER, PAD_AXIS + JOY_AXIS_TRIGGER_RIGHT]
+
+var using_pad := false       ## Son basılan tuş koldan mı geldi?
+var _pad_device := -1
+var _axis_dir := {}          ## Çubuk/tetik şu an hangi yönde basılı (eksen -> -1, 0, 1)
+var _axis_edge := false      ## Şu anki olay çubuğun/tetiğin yeni basıldığı an mı?
+
 ## Aynı tuşu paylaşabilen eylemler (yukarı ok hem yukarı bakar hem etkileşir).
 const SHAREABLE := [["move_up", "interact"]]
 
@@ -52,22 +91,29 @@ const SHAREABLE := [["move_up", "interact"]]
 func _enter_tree() -> void:
 	_apply_defaults()
 	_load_saved()
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	# window_input bütün _input fonksiyonlarından önce gelir; menüler olayı tüketse de cihazı görürüz.
+	get_tree().root.window_input.connect(_watch_device)
+	Input.joy_connection_changed.connect(_on_joy_connection)
 
 
 func _apply_defaults() -> void:
 	for action: String in ACTIONS:
 		if InputMap.has_action(action):
 			InputMap.erase_action(action)
-		InputMap.add_action(action, 0.3)
+		# Çubukta yukarı/aşağı daha kararlı itme ister: koşarken yanlışlıkla yukarı vurulmasın.
+		InputMap.add_action(action, 0.5 if action in ["move_up", "move_down", "interact"] else 0.3)
 		var def: Dictionary = ACTIONS[action]
 		for key: Key in def.get("keys", []):
 			_add_key(action, key)
 		for button: JoyButton in def.get("buttons", []):
 			var jb := InputEventJoypadButton.new()
+			jb.device = -1  # bağlı bütün kollar
 			jb.button_index = button
 			InputMap.action_add_event(action, jb)
 		if def.has("axis"):
 			var jm := InputEventJoypadMotion.new()
+			jm.device = -1
 			jm.axis = def["axis"][0]
 			jm.axis_value = def["axis"][1]
 			InputMap.action_add_event(action, jm)
@@ -152,6 +198,8 @@ func save() -> void:
 			if ev is InputEventKey:
 				codes.append(int(ev.physical_keycode))
 		cfg.set_value("keys", pair[0], codes)
+	for action: String in PAD_REBINDABLE:
+		cfg.set_value("pad", action, pad_code(action))
 	cfg.save(SAVE_PATH)
 
 
@@ -168,6 +216,217 @@ func _load_saved() -> void:
 			_clear_keys(action)
 			for code in codes:
 				_add_key(action, int(code))
+	for action: String in PAD_REBINDABLE:
+		var pad: int = cfg.get_value("pad", action, -1)
+		if pad >= 0:
+			_set_pad(action, pad)
+
+
+# ------------------------------------------------------------------ Kol (gamepad)
+
+func _is_pad(event: InputEvent) -> bool:
+	return event is InputEventJoypadButton or event is InputEventJoypadMotion
+
+
+func _watch_device(event: InputEvent) -> void:
+	_axis_edge = false
+	if event is InputEventJoypadMotion:
+		var old: int = _axis_dir.get(event.axis, 0)
+		var now := old
+		if absf(event.axis_value) >= 0.55:
+			now = int(signf(event.axis_value))
+		elif absf(event.axis_value) < 0.35:
+			now = 0
+		_axis_dir[event.axis] = now
+		_axis_edge = now != old and now != 0
+		if _axis_edge:
+			_set_device(true, event.device)
+	elif event is InputEventJoypadButton:
+		if event.pressed:
+			_set_device(true, event.device)
+	elif (event is InputEventKey or event is InputEventMouseButton) and event.pressed:
+		_set_device(false, _pad_device)
+
+
+func _set_device(pad: bool, device: int) -> void:
+	if pad == using_pad and device == _pad_device:
+		return
+	using_pad = pad
+	_pad_device = device
+	device_changed.emit()
+
+
+func _on_joy_connection(device: int, connected: bool) -> void:
+	if not connected:
+		_axis_dir.clear()
+		if using_pad and device == _pad_device:
+			using_pad = false
+			_pad_device = -1
+			pad_lost.emit()
+	device_changed.emit()
+
+
+## Bağlı kolun adı (yoksa "").
+func pad_label() -> String:
+	var pads := Input.get_connected_joypads()
+	if pads.is_empty():
+		return ""
+	return Input.get_joy_name(_pad_device if _pad_device in pads else pads[0])
+
+
+## Düğme adlarının düzeni: 0 = Xbox, 1 = PlayStation, 2 = Nintendo
+static func pad_style(joy_name: String) -> int:
+	var n := joy_name.to_lower()
+	if n.contains("xbox") or n.contains("xinput"):
+		return 0
+	for word in ["ps3", "ps4", "ps5", "playstation", "dualshock", "dualsense", "sony"]:
+		if n.contains(word):
+			return 1
+	if n == "wireless controller":  # PS4 kolunun kendi bildirdiği ad
+		return 1
+	for word in ["nintendo", "switch", "joy-con"]:
+		if n.contains(word):
+			return 2
+	return 0
+
+
+func pad_pretty(code: int) -> String:
+	if PAD_DPAD.has(code):
+		return "D-pad " + PAD_DPAD[code]
+	if PAD_NAMES.has(code):
+		return PAD_NAMES[code][pad_style(pad_label())]
+	return "Düğme %d" % code if code >= 0 else "(yok)"
+
+
+## Eylemin koldaki ataması (-1: yok).
+func pad_code(action: String) -> int:
+	for ev in InputMap.action_get_events(action):
+		if ev is InputEventJoypadButton:
+			return ev.button_index
+		if ev is InputEventJoypadMotion and ev.axis >= JOY_AXIS_TRIGGER_LEFT:
+			return PAD_AXIS + ev.axis
+	return -1
+
+
+## Olaydaki kol düğmesinin ya da yeni çekilen tetiğin kodu (-1: hiçbiri).
+func pad_code_of(event: InputEvent) -> int:
+	if event is InputEventJoypadButton and event.pressed:
+		return event.button_index
+	if event is InputEventJoypadMotion and _axis_edge and event.axis >= JOY_AXIS_TRIGGER_LEFT:
+		return PAD_AXIS + event.axis
+	return -1
+
+
+func _set_pad(action: String, code: int) -> void:
+	for ev in InputMap.action_get_events(action):
+		if _is_pad(ev):
+			InputMap.action_erase_event(action, ev)
+	if code < PAD_AXIS:
+		var jb := InputEventJoypadButton.new()
+		jb.device = -1
+		jb.button_index = code as JoyButton
+		InputMap.action_add_event(action, jb)
+	if code >= PAD_AXIS or code == JOY_BUTTON_DPAD_UP:  # D-pad yukarı, sol çubuk yukarıyla birlikte gelir
+		var jm := InputEventJoypadMotion.new()
+		jm.device = -1
+		jm.axis = (code - PAD_AXIS if code >= PAD_AXIS else int(JOY_AXIS_LEFT_Y)) as JoyAxis
+		jm.axis_value = 1.0 if code >= PAD_AXIS else -1.0
+		InputMap.action_add_event(action, jm)
+
+
+## Yön tuşları harekete ayrılmıştır; sadece "Etkileşim" D-pad yukarıya dönebilir.
+func pad_allowed(action: String, code: int) -> bool:
+	return not PAD_DPAD.has(code) or (action == "interact" and code == JOY_BUTTON_DPAD_UP)
+
+
+## Eylemin kol düğmesini değiştirir. Düğme başka eylemdeyse ikisi yer değiştirir
+## (hiçbir eylem düğmesiz kalmaz); etkilenen eylemin adını döndürür (yoksa "").
+func rebind_pad(action: String, code: int) -> String:
+	var old := pad_code(action)
+	var swapped := ""
+	for other: String in PAD_REBINDABLE:
+		if other != action and pad_code(other) == code:
+			swapped = other
+	_set_pad(action, code)
+	if swapped != "":
+		_set_pad(swapped, old if old >= 0 and pad_allowed(swapped, old) else _spare_pad())
+	save()
+	return swapped
+
+
+func _spare_pad() -> int:
+	var used := PAD_REBINDABLE.map(func(a: String) -> int: return pad_code(a))
+	for code: int in PAD_SPARE:
+		if not used.has(code):
+			return code
+	return JOY_BUTTON_B
+
+
+# ------------------------------------------------------------------ Menüler ve ekrandaki tuş adları
+
+## event.is_action_pressed gibi, ama çubuk/tetik basılı tutulurken her titreşimde yeniden tetiklenmez.
+func pressed(event: InputEvent, action: String, echo := false) -> bool:
+	if event is InputEventJoypadMotion and not _axis_edge:
+		return false
+	return event.is_action_pressed(action, echo)
+
+
+## Menülerde kol düğmeleri sabittir (oyundaki atamalar değişse de): A onay, B geri.
+func _pad_button(event: InputEvent, button: JoyButton) -> bool:
+	return event is InputEventJoypadButton and event.pressed and event.button_index == button
+
+
+func menu_dir(event: InputEvent) -> int:
+	if pressed(event, "move_up", true) or pressed(event, "ui_up", true):
+		return -1
+	if pressed(event, "move_down", true) or pressed(event, "ui_down", true):
+		return 1
+	return 0
+
+
+## Kolda şu an basılı tutulan dikey yön (uzun listelerde kaymaya devam etmek için).
+func pad_held_dir() -> int:
+	if not using_pad:
+		return 0
+	if Input.is_joy_button_pressed(_pad_device, JOY_BUTTON_DPAD_UP):
+		return -1
+	if Input.is_joy_button_pressed(_pad_device, JOY_BUTTON_DPAD_DOWN):
+		return 1
+	return _axis_dir.get(JOY_AXIS_LEFT_Y, 0)
+
+
+func menu_accept(event: InputEvent) -> bool:
+	if _is_pad(event):
+		return _pad_button(event, JOY_BUTTON_A)
+	return event.is_action_pressed("jump") or event.is_action_pressed("ui_accept") or event.is_action_pressed("attack")
+
+
+func menu_cancel(event: InputEvent) -> bool:
+	if _is_pad(event):
+		return _pad_button(event, JOY_BUTTON_B) or _pad_button(event, JOY_BUTTON_START)
+	return event.is_action_pressed("quit") or event.is_action_pressed("ui_cancel")
+
+
+## Eylemin ipuçlarında gösterilecek adı: son kullanılan cihaza göre klavye tuşu ya da kol düğmesi.
+func prompt(action: String) -> String:
+	if not using_pad:
+		return key_name(action)
+	var code := pad_code(action)
+	return PAD_DPAD[code] if PAD_DPAD.has(code) else pad_pretty(code)
+
+
+## Metindeki {ok}, {geri}, {menu} ve {eylem_adı} yerlerine o anki cihazın tuş adlarını koyar.
+func fmt(text: String) -> String:
+	var names := {
+		"ok": pad_pretty(JOY_BUTTON_A) if using_pad else key_name("jump") + "/Enter",
+		"geri": pad_pretty(JOY_BUTTON_B) if using_pad else "Esc",
+		"menu": pad_pretty(JOY_BUTTON_START) if using_pad else "Esc",
+		"buyut": pad_pretty(JOY_BUTTON_A) if using_pad else key_name("jump"),
+		"kucult": pad_pretty(JOY_BUTTON_X) if using_pad else key_name("attack"),
+	}
+	for action: String in ACTIONS:
+		names[action] = prompt(action)
+	return text.format(names)
 
 
 ## F11: tam ekran <-> pencere

@@ -17,7 +17,7 @@ function Invoke-Godot([string[]]$GodotArgs, [int]$TimeoutSec, [string]$Name) {
 Invoke-Godot @('--headless', '--path', "`"$proj`"", '--import') 180 "import" | Out-Null
 $ok = $true
 # "playthrough:..." = oyunu sadece tuşlarla oynayan bot (reach: her yere ulaşılıyor mu, direct: kısa yol, full: tam tur)
-foreach ($t in "rooms_test", "draw_test", "smoke_test", "tutorial_test", "game_test", "boss_test", "menu_test", "save_test",
+foreach ($t in "rooms_test", "draw_test", "smoke_test", "tutorial_test", "game_test", "boss_test", "menu_test", "pad_test", "save_test",
         "playthrough:reach", "playthrough:direct", "playthrough:full") {
     $file, $mode = $t -split ":"
     $godotArgs = @('--headless', '--path', "`"$proj`"", '-s', "res://tests/$file.gd")

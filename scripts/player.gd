@@ -165,7 +165,8 @@ func _physics_process(delta: float) -> void:
 		_buffer_timer -= delta
 
 	# --- Yatay hareket ---
-	var dir := Input.get_axis("move_left", "move_right") if can_control else 0.0
+	# signf: çubuk hafif itilse de klavyedeki gibi tam hız (zıplama mesafeleri hep aynı kalsın)
+	var dir := signf(Input.get_axis("move_left", "move_right")) if can_control else 0.0
 	var accel: float
 	if _hurt_lock > 0.0:
 		accel = 300.0  # geri itilme biraz sürsün

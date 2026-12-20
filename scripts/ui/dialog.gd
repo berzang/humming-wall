@@ -74,10 +74,9 @@ func _process(delta: float) -> void:
 func _input(event: InputEvent) -> void:
 	if not visible:
 		return
-	if event.is_action_pressed("quit"):
+	if InputSetup.menu_cancel(event):
 		_close()
-	elif event.is_action_pressed("jump") or event.is_action_pressed("ui_accept") \
-			or event.is_action_pressed("interact") or event.is_action_pressed("attack"):
+	elif InputSetup.menu_accept(event) or InputSetup.pressed(event, "interact"):
 		if _shown < _text.text.length():
 			_shown = 9999.0
 		elif _index + 1 < _lines.size():
@@ -98,5 +97,5 @@ func _draw_box() -> void:
 	box.set_corner_radius_all(5)
 	_canvas.draw_style_box(box, PANEL)
 	if _shown >= _text.text.length():
-		_canvas.draw_string(ThemeDB.fallback_font, PANEL.end - Vector2(96, 7), "%s: devam" % InputSetup.key_name("jump"),
+		_canvas.draw_string(ThemeDB.fallback_font, PANEL.end - Vector2(96, 7), InputSetup.fmt("{buyut}: devam"),
 				HORIZONTAL_ALIGNMENT_RIGHT, 84, 8, Color(1, 1, 1, 0.45 + 0.25 * sin(_t * 5.0)))

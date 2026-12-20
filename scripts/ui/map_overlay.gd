@@ -87,7 +87,7 @@ func _clamp_center() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if event.is_action_pressed("map"):
+	if InputSetup.pressed(event, "map"):
 		if visible:
 			close()
 		else:
@@ -95,13 +95,13 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif not visible:
 		return
-	elif event.is_action_pressed("quit") or event.is_action_pressed("ui_cancel"):
+	elif InputSetup.menu_cancel(event):
 		close()
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("jump") or _wheel(event, MOUSE_BUTTON_WHEEL_UP):
+	elif _zoom_key(event, "jump", JOY_BUTTON_A) or _wheel(event, MOUSE_BUTTON_WHEEL_UP):
 		_zoom(ZOOM_STEP)
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("attack") or _wheel(event, MOUSE_BUTTON_WHEEL_DOWN):
+	elif _zoom_key(event, "attack", JOY_BUTTON_X) or _wheel(event, MOUSE_BUTTON_WHEEL_DOWN):
 		_zoom(1.0 / ZOOM_STEP)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
@@ -109,6 +109,13 @@ func _input(event: InputEvent) -> void:
 		_goal_center -= event.relative / _scale
 		_clamp_center()
 		_center = _goal_center  # sürüklerken gecikmesin
+
+
+## Kolda büyüt/küçült hep A/X'tir; klavyede zıpla/saldır tuşlarıdır.
+func _zoom_key(event: InputEvent, action: String, button: JoyButton) -> bool:
+	if event is InputEventJoypadButton:
+		return event.pressed and event.button_index == button
+	return not event is InputEventJoypadMotion and event.is_action_pressed(action)
 
 
 func _wheel(event: InputEvent, button: int) -> bool:
@@ -202,9 +209,8 @@ func _draw_map() -> void:
 	c.draw_string(font, Vector2(232, y), "Keşfedilmedi", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.8, 0.8, 0.85))
 	_icon_key(c, Vector2(312, y - 3), Game.chapter)
 	c.draw_string(font, Vector2(322, y), "Alınmamış anahtar", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.8, 0.8, 0.85))
-	var k := func(a: String) -> String: return InputSetup.key_name(a)
-	c.draw_string(font, Vector2(0, 351), "%s: büyüt    %s: küçült (bütün harita)    Yön tuşları: kaydır    %s / Esc: kapat" % [
-			k.call("jump"), k.call("attack"), k.call("map")], HORIZONTAL_ALIGNMENT_CENTER, 640, 9, Color(0.68, 0.68, 0.75))
+	c.draw_string(font, Vector2(0, 351), InputSetup.fmt(
+			"{buyut}: büyüt    {kucult}: küçült (bütün harita)    Yönler: kaydır    {map} / {geri}: kapat"), HORIZONTAL_ALIGNMENT_CENTER, 640, 9, Color(0.68, 0.68, 0.75))
 
 
 func _draw_visited(c: Control, d: Dictionary, r: Rect2) -> void:

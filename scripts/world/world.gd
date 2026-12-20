@@ -80,6 +80,17 @@ func _build_ui() -> void:
 		if not _leaving:
 			open_pause()  # tuş ekranından Esc / Geri -> duraklatma menüsüne dön
 	)
+	keys_menu.header = ["Klavye", "Oyun Kolu"]
+	InputSetup.device_changed.connect(func() -> void:
+		if keys_menu.visible:  # kol takıldı/çıktı: adlar ve bağlantı yazısı yenilensin
+			keys_menu.set_subtitle(_pad_status())
+			keys_menu.set_items(_keys_items())
+	)
+	InputSetup.pad_lost.connect(func() -> void:
+		if not get_tree().paused and not _busy:
+			open_pause()
+			pause_menu.show_message("Oyun kolunun bağlantısı koptu.", Color(1.0, 0.7, 0.5), 4.0)
+	)
 
 	# Ekran kenarlarını hafifçe karartan vinyet (HUD'un altında)
 	var vignette_layer := CanvasLayer.new()
@@ -231,7 +242,7 @@ func talk_to_merchant() -> void:
 	dialog.open("Lenny", [
 		"Vay, buralarda canlı bir yüz! Ben Lenny. Bu kalenin son tüccarı.",
 		"Yaratıklar altın düşürür, sandıklar da altın doludur. Topladıkça bana gel, dükkânımdan alışveriş yapabilirsin.",
-		"Kılıcını bilerim, canını artırırım. İksir de satarım: zor anında %s ile içersin. Haydi, bir bak!" % InputSetup.key_name("potion"),
+		"Kılıcını bilerim, canını artırırım. İksir de satarım: zor anında %s ile içersin. Haydi, bir bak!" % InputSetup.prompt("potion"),
 	])
 
 
@@ -239,7 +250,7 @@ func open_shop() -> void:
 	if get_tree().paused or _busy:
 		return
 	_shop_menu.open("Lenny'nin Dükkânı", _gold_text(), _shop_items(),
-			"Yukarı/Aşağı: seç    %s/Enter: satın al    Esc: kapat" % InputSetup.key_name("jump"))
+			"Yukarı/Aşağı: seç    {ok}: satın al    {geri}: kapat")
 
 
 func _shop_items() -> Array:
@@ -314,7 +325,7 @@ func open_travel_menu(from_room: String) -> void:
 			"note": "" if found else "Bu durağı kullanmak için önce onu bulmalısın.",
 		})
 	_travel_menu.open("Vagon Durağı", "Öldüğünde burada canlanırsın. Nereye gidelim?", items,
-			"Yukarı/Aşağı: seç    %s/Enter: yolculuk    Esc: kapat" % InputSetup.key_name("jump"))
+			"Yukarı/Aşağı: seç    {ok}: yolculuk    {geri}: kapat")
 
 
 func _on_travel_chosen(index: int) -> void:
@@ -336,11 +347,11 @@ func _unhandled_input(event: InputEvent) -> void:
 func open_pause() -> void:
 	pause_menu.open("DURAKLATILDI", "Son Yemin", [
 		{"text": "Devam Et", "enabled": true},
-		{"text": "Harita", "enabled": true, "right": InputSetup.key_name("map"), "note": "Gezdiğin yerleri gör."},
-		{"text": "Tuşları Ayarla", "enabled": true, "note": "Klavye tuşlarını istediğin gibi değiştir."},
+		{"text": "Harita", "enabled": true, "right": InputSetup.prompt("map"), "note": "Gezdiğin yerleri gör."},
+		{"text": "Kontroller", "enabled": true, "note": "Klavye tuşlarını ve oyun kolu düğmelerini gör, değiştir."},
 		{"text": "Başlık Ekranına Dön", "enabled": true, "note": "İlerlemen kaydedilir. Devam edince son durağından başlarsın."},
 		{"text": "Oyundan Çık", "enabled": true, "note": "İlerlemen kaydedilir. Devam edince son durağından başlarsın."},
-	], "Yukarı/Aşağı: seç    %s/Enter: onayla    Esc: devam et" % InputSetup.key_name("jump"))
+	], "Yukarı/Aşağı: seç    {ok}: onayla    {geri}: devam et")
 
 
 func _on_pause_chosen(index: int) -> void:
@@ -368,16 +379,25 @@ func _on_pause_chosen(index: int) -> void:
 
 
 func open_keys() -> void:
-	keys_menu.open("TUŞLAR", "Bir eylem seç, Enter'a bas, sonra yeni tuşa bas.", _keys_items(),
-			"Enter: değiştir    Esc: geri")
+	keys_menu.open("KONTROLLER", _pad_status(), _keys_items(), "{ok}: değiştir    {geri}: geri")
+
+
+func _pad_status() -> String:
+	var pad: String = InputSetup.pad_label()
+	return "Oyun kolu bağlı: %s" % pad if pad != "" else "Oyun kolu bağlı değil (takınca hemen çalışır)"
 
 
 func _keys_items() -> Array:
 	var items := []
 	for pair: Array in InputSetup.REBINDABLE:
-		items.append({"text": pair[1], "right": InputSetup.keys_text(pair[0]), "enabled": true, "note": ""})
-	items.append({"text": "Varsayılanlara Dön", "right": "", "enabled": true, "note": "Bütün tuşları ilk hallerine getirir."})
-	items.append({"text": "Geri", "right": "", "enabled": true, "note": ""})
+		var action: String = pair[0]
+		var fixed: bool = not InputSetup.PAD_REBINDABLE.has(action)
+		items.append({"text": pair[1], "enabled": true,
+			"cols": [InputSetup.keys_text(action), InputSetup.pad_pretty(InputSetup.pad_code(action))],
+			"note": "Kolda sol çubuk da hareket ettirir. Kolda hareket sabittir." if fixed \
+					else "Seç, sonra yeni klavye tuşuna ya da kol düğmesine bas."})
+	items.append({"text": "Varsayılanlara Dön", "enabled": true, "note": "Bütün tuşları ve düğmeleri ilk hallerine getirir."})
+	items.append({"text": "Geri", "enabled": true, "note": ""})
 	return items
 
 
@@ -385,24 +405,42 @@ func _on_keys_chosen(index: int) -> void:
 	var count: int = InputSetup.REBINDABLE.size()
 	if index < count:
 		var action: String = InputSetup.REBINDABLE[index][0]
-		keys_menu.show_message("'%s' için yeni tuşa bas...  (Esc: iptal)" % InputSetup.label(action), Color(1, 0.85, 0.5), 600.0)
-		keys_menu.capture_key(func(code: int) -> void:
-			if code < 0:
-				keys_menu.show_message("İptal edildi.", Color(0.8, 0.8, 0.85))
-				return
-			var taken: String = InputSetup.rebind(action, code)
-			keys_menu.set_items(_keys_items())
-			var msg := "%s  →  %s" % [InputSetup.label(action), InputSetup.pretty(code)]
-			if taken != "":
-				msg += "   ('%s' bu tuşu kaybetti)" % InputSetup.label(taken)
-			keys_menu.show_message(msg, Color(0.6, 1.0, 0.6))
-		)
+		keys_menu.show_message("'%s' için yeni tuşa ya da düğmeye bas...  (%s: iptal)" % [
+				InputSetup.label(action), InputSetup.fmt("{menu}")], Color(1, 0.85, 0.5), 600.0)
+		keys_menu.capture_input(_on_key_captured.bind(action))
 	elif index == count:
 		InputSetup.reset_defaults()
 		keys_menu.set_items(_keys_items())
 		keys_menu.show_message("Varsayılan tuşlar geri yüklendi.", Color(0.6, 1.0, 0.6))
 	else:
 		keys_menu.close()
+
+
+func _on_key_captured(event: InputEvent, action: String) -> void:
+	if event == null:
+		keys_menu.show_message("İptal edildi.", Color(0.8, 0.8, 0.85))
+		return
+	var msg := "%s  →  " % InputSetup.label(action)
+	if event is InputEventKey:
+		var code: int = event.physical_keycode if event.physical_keycode != 0 else event.keycode
+		var taken: String = InputSetup.rebind(action, code)
+		msg += InputSetup.pretty(code)
+		if taken != "":
+			msg += "   ('%s' bu tuşu kaybetti)" % InputSetup.label(taken)
+	else:
+		var code: int = InputSetup.pad_code_of(event)
+		if not InputSetup.PAD_REBINDABLE.has(action):
+			keys_menu.show_message("Kolda hareket sabit: sol çubuk ve D-pad.", Color(1, 0.5, 0.5), 2.5)
+			return
+		if not InputSetup.pad_allowed(action, code):
+			keys_menu.show_message("D-pad hareket için ayrıldı.", Color(1, 0.5, 0.5), 2.5)
+			return
+		var swapped: String = InputSetup.rebind_pad(action, code)
+		msg += InputSetup.pad_pretty(code)
+		if swapped != "":
+			msg += "   ('%s' artık %s)" % [InputSetup.label(swapped), InputSetup.pad_pretty(InputSetup.pad_code(swapped))]
+	keys_menu.set_items(_keys_items())
+	keys_menu.show_message(msg, Color(0.6, 1.0, 0.6), 2.5)
 
 
 ## Ekran sarsıntısı (boss yere vurunca, mühür kırılınca).

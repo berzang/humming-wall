@@ -229,7 +229,7 @@ func _finish_death() -> void:
 	Game.abilities["dash"] = true
 	get_tree().call_group("hud", "hide_boss")
 	get_tree().call_group("hud", "show_lines", [
-		"Yeni yetenek: GÖLGE ATILIMI  —  %s ile atıl, havada da kullanabilirsin" % InputSetup.key_name("dash")])
+		"Yeni yetenek: GÖLGE ATILIMI  —  %s ile atıl, havada da kullanabilirsin" % InputSetup.prompt("dash")])
 	get_tree().call_group("room", "unlock_doors")
 	queue_free()
 

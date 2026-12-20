@@ -243,7 +243,7 @@ func _finish_death() -> void:
 	Game.abilities["double_jump"] = true
 	get_tree().call_group("hud", "hide_boss")
 	get_tree().call_group("hud", "show_lines", [
-		"Yeni yetenek: KUZGUN KANADI  —  havadayken %s ile bir kez daha zıpla" % InputSetup.key_name("jump"),
+		"Yeni yetenek: KUZGUN KANADI  —  havadayken %s ile bir kez daha zıpla" % InputSetup.prompt("jump"),
 		"Yukarıdan soğuk bir rüzgâr esiyor..."])
 	get_tree().call_group("room", "unlock_doors")
 	queue_free()

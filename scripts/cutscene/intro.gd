@@ -26,6 +26,7 @@ var _fade: ColorRect
 var _flash: ColorRect
 var _caption: Label
 var _hint: Label
+var _title_hint: Label
 var _title_box: VBoxContainer
 var _menu_box: VBoxContainer
 var _menu: Array = []          ## [kimlik, yazı]
@@ -35,6 +36,8 @@ var _menu_index := 0
 func _ready() -> void:
 	_build_world()
 	_build_ui()
+	_refresh_hints()
+	InputSetup.device_changed.connect(_refresh_hints)
 	if Game.has_save():
 		_show_title()  # kayıt varsa hikâyeyi tekrar izletme
 	else:
@@ -227,19 +230,19 @@ func _start_game(resume: bool) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("quit"):
+	var start: bool = event is InputEventJoypadButton and event.is_action_pressed("quit")
+	if event.is_action_pressed("quit") and not start:  # Esc kapatır; koldaki Start onaylar
 		get_tree().quit()
 		return
 	if _state == State.TITLE:
-		if event.is_action_pressed("move_up") or event.is_action_pressed("ui_up"):
-			_move_menu(-1)
+		var dir: int = InputSetup.menu_dir(event)
+		if dir != 0:
+			_move_menu(dir)
 			return
-		if event.is_action_pressed("move_down") or event.is_action_pressed("ui_down"):
-			_move_menu(1)
+		if InputSetup.menu_cancel(event) and not start:
+			_main_menu()  # B: "emin misin" sorusundan geri dön
 			return
-	var pressed := event.is_action_pressed("jump") or event.is_action_pressed("ui_accept") \
-			or event.is_action_pressed("attack")
-	if not pressed:
+	if not start and not InputSetup.menu_accept(event):
 		return
 	get_viewport().set_input_as_handled()
 	match _state:
@@ -294,8 +297,9 @@ func _build_ui() -> void:
 	ui.add_child(_caption)
 
 	_hint = Label.new()
-	_hint.text = "%s / Enter: geç" % InputSetup.key_name("jump")
-	_hint.position = Vector2(560, 6)
+	_hint.position = Vector2(432, 6)
+	_hint.size = Vector2(200, 12)
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_hint.add_theme_font_size_override("font_size", 8)
 	_hint.modulate = Color(1, 1, 1, 0.45)
 	ui.add_child(_hint)
@@ -318,7 +322,13 @@ func _build_ui() -> void:
 	_menu_box = VBoxContainer.new()
 	_menu_box.add_theme_constant_override("separation", 6)
 	_title_box.add_child(_menu_box)
-	_title_box.add_child(_centered_label("Yukarı/Aşağı: seç    %s / Enter: onayla" % InputSetup.key_name("jump"), 8, Color(0.55, 0.55, 0.6)))
+	_title_hint = _centered_label("", 8, Color(0.55, 0.55, 0.6))
+	_title_box.add_child(_title_hint)
+
+
+func _refresh_hints() -> void:
+	_hint.text = InputSetup.fmt("{ok}: geç")
+	_title_hint.text = InputSetup.fmt("Yukarı/Aşağı: seç    {ok}: onayla")
 
 
 func _full_rect(color: Color) -> ColorRect:

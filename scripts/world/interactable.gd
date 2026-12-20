@@ -28,7 +28,6 @@ func _ready() -> void:
 	add_child(_zone)
 
 	_prompt = Label.new()
-	_prompt.text = "[%s] %s" % [InputSetup.key_name("interact"), prompt_text]
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_prompt.size = Vector2(160, 14)
 	_prompt.position = Vector2(-80, -58)
@@ -42,6 +41,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	queue_redraw()
+	_prompt.text = "[%s] %s" % [InputSetup.prompt("interact"), prompt_text]
 	var target := 1.0 if _player_near else 0.0
 	_prompt.modulate.a = move_toward(_prompt.modulate.a, target, delta * 6.0)
 

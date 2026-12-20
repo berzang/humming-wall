@@ -73,11 +73,11 @@ func _process(delta: float) -> void:
 		_quest_done = maxf(_quest_done - delta, 0.0)
 	_quest_alpha = move_toward(_quest_alpha, 1.0 if active or _quest_done > 0.0 else 0.0, delta * 1.5)
 	_boss_hp_shown = move_toward(_boss_hp_shown, _boss_hp, maxf(4.0, absf(_boss_hp_shown - _boss_hp) * 3.0) * delta)
-	var k := func(a: String) -> String: return InputSetup.key_name(a)
+	var k := func(a: String) -> String: return InputSetup.prompt(a)
 	_hint.text = "%s: saldır   %s: zıpla   " % [k.call("attack"), k.call("jump")] \
 			+ ("%s: atıl   " % k.call("dash") if Game.has_ability("dash") else "") \
 			+ ("%s: iksir   " % k.call("potion") if Game.potions > 0 else "") \
-			+ "%s: etkileşim   %s: harita   Esc: menü" % [k.call("interact"), k.call("map")]
+			+ "%s: etkileşim   %s: harita   %s: menü" % [k.call("interact"), k.call("map"), InputSetup.fmt("{menu}")]
 	_canvas.queue_redraw()
 
 
@@ -184,7 +184,7 @@ func _draw_hud() -> void:
 	if Game.potions > 0:
 		for i in Game.potions:
 			Icons.flask(c, Vector2(18 + i * 13, row))
-		c.draw_string(ThemeDB.fallback_font, Vector2(16 + Game.potions * 13, row + 4), InputSetup.key_name("potion"),
+		c.draw_string(ThemeDB.fallback_font, Vector2(16 + Game.potions * 13, row + 4), InputSetup.prompt("potion"),
 				HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.8, 0.95, 0.85, 0.7))
 		row += 19.0
 	# Toplanan anahtar parçaları (mühür açılana kadar)

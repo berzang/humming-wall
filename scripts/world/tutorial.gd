@@ -139,7 +139,7 @@ func _draw_task(c: Control, font: Font, task: Dictionary, pos: Vector2) -> void:
 		if i > 0 and task.get("plus", false):
 			c.draw_string(font, Vector2(x, pos.y), "+", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(col, 0.7))
 			x += 8.0
-		var key_text := InputSetup.key_name(keys[i])
+		var key_text := InputSetup.prompt(keys[i])
 		var w := font.get_string_size(key_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 7.0
 		var cap := StyleBoxFlat.new()
 		cap.bg_color = Color(col, 0.16)
