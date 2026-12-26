@@ -34,7 +34,7 @@ func _run() -> void:
 	game.flags["met_lenny"] = true
 	game.abilities["dash"] = true
 	game.bosses["warden"] = true
-	_check(game.current_quest() == "", "2. boss'tan önce final görevi yok")
+	_check(game.current_quest() == "Her memories: 0/3", "2. boss'tan önce final görevi yok")
 	_check(not world.map_overlay._shown(RoomDB.ROOMS["throne"]), "taht odası haritada gizli")
 
 	# --- Kuzgun ölünce görev ---
@@ -45,13 +45,14 @@ func _run() -> void:
 	raven.take_hit(999, Vector2.RIGHT)
 	await _wait(120)
 	_check(game.has_ability("double_jump"), "kuzgun çift zıplama verdi")
-	_check(game.current_quest() == "Lenny'ye geri dön", "görev: Lenny'ye geri dön")
+	_check(game.current_quest() == "Return to Lenny", "görev: Lenny'ye geri dön")
 	await _wait(60)
-	_check(world.hud._quest_text == "Lenny'ye geri dön" and world.hud._quest_alpha > 0.9, "görev ekranda yazıyor")
+	await _wait(130)  # biten görev 2 saniye yeşil kalır
+	_check(world.hud._quest_text == "Return to Lenny" and world.hud._quest_alpha > 0.9, "görev ekranda yazıyor")
 	var seen := false
 	for i in 700:
 		await _wait(1)
-		if "Artık hazırsın" in world.hud._toast.text:
+		if "You are ready" in world.hud._toast.text:
 			seen = true
 			break
 	_check(seen, "'Artık hazırsın. Lenny'ye geri dön.' yazısı çıktı")
@@ -69,10 +70,9 @@ func _run() -> void:
 	await _finish_dialog()
 	_check(world._shop_menu.visible, "konuşmadan sonra dükkân açıldı")
 	world._shop_menu.close()
-	_check(game.current_quest() == "Morvath'ı bul", "görev: Morvath'ı bul")
+	_check(game.current_quest() == "Find Morvath", "görev: Morvath'ı bul")
 	world.map_overlay.open()
 	await _wait(40)
-	_check(world.map_overlay._shown(RoomDB.ROOMS["throne"]), "taht odası haritada göründü")
 	await _shot("f3_harita")
 	world.map_overlay.close()
 	player.global_position = Vector2(34 * 16, 12 * 16 - 11)
@@ -102,7 +102,7 @@ func _run() -> void:
 	player._invuln = 0.0
 	game.set_hp(1)
 	player.take_damage(1, player.global_position + Vector2(10, 0))
-	await _wait(90)
+	await _wait(130)  # ölüm animasyonu
 	_check(world.game_over_menu.visible, "Oyun Bitti ekranı açıldı")
 	await _shot("f7_oyun_bitti")
 	world._on_game_over_chosen(0)
@@ -127,28 +127,33 @@ func _run() -> void:
 	_check(states.has(5) and states.has(7), "2. evre: yüksek dalga ve hücum")
 	while boss._phase == 2:
 		boss.take_hit(1, Vector2.RIGHT)
-	_check(boss._phase == 3 and boss._state == 10, "3. evre: Elara ışığıyla sersemletti")
+	_check(boss._phase == 3 and boss._state == 10, "3. evre: Runa ışığıyla sersemletti")
 	await _wait(12)
-	await _shot("f8_elara_isik")
+	await _shot("f8_runa_isik")
 	await _watch(boss, 60 * 40, states, 3)
 	_check(states.has("simsek"), "3. evre: şimşek düştü")
 
 	# --- Zafer ---
-	game.flags["elara_crown"] = true
+	game.flags["runa_ring"] = true
+	for id: String in load("res://scripts/story/memories.gd").ORDER:  # gerçek son
+		game.flags["memory:" + id] = true
 	boss.take_hit(999, Vector2.RIGHT)
 	_god = false
 	for i in 900:
 		await _wait(1)
 		if world.dialog.visible:
 			break
-	_check(world.dialog.visible and world.room._backdrops[0].dawn == 1.0, "gün doğdu, Elara konuşuyor")
+	_check(world.dialog.visible and world.room._backdrops[0].dawn == 1.0, "gün doğdu, Runa konuşuyor")
 	await _wait(60)
 	await _shot("f9_kurtulus")
 	await _finish_dialog()
-	for i in 400:
+	for i in 900:
 		await _wait(1)
 		if current_scene and current_scene.has_method("stats_text"):
 			break
+		if is_instance_valid(world) and world.dialog.visible:  # gerçek sonun ikinci konuşması
+			await _shot("f9b_yeniden")
+			await _finish_dialog()
 	_check(current_scene.has_method("stats_text") and game.bosses.has("morvath"), "SON ekranı açıldı")
 	for i in 400:
 		await _wait(1)

@@ -13,6 +13,9 @@ func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	_out = args[0] if args.size() > 0 else ""
 	game = root.get_node("Game")
+	game.start_room = "tutorial"  # the old tutorial room
+	root.get_node("InputSetup").layout = "keys"
+	root.get_node("InputSetup")._apply_defaults()
 	world = load("res://scenes/main.tscn").instantiate()
 	root.add_child(world)
 	_run()
@@ -53,6 +56,10 @@ func _run() -> void:
 	await _hold("attack", 3)
 	Input.action_release("move_up")
 	_check(tut.is_done("up"), "yukarı vur görevi yeşil")
+	await _wait(20)
+	await _hold("bow", 3)
+	await _wait(4)
+	_check(tut.is_done("bow"), "the bow task is green")
 	_check(not game.flags.has("tutorial_done"), "son görevden önce kapı hâlâ kapalı")
 	world.map_overlay.open()
 	await _wait(4)

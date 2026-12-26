@@ -25,7 +25,7 @@ func _initialize() -> void:
 				_figs.append(f)
 				i += 1
 	for k in 6:
-		for path in ["crawler", "flyer", "spitter", "guard", "leaper", "ice_eye", "raven", "warden"]:
+		for path in ["crawler", "flyer", "spitter", "guard", "leaper", "ice_eye", "raven", "warden", "shieldbearer", "beacon_keeper", "ghoul", "cultist"]:
 			var e: Node2D = load("res://scripts/enemies/%s.gd" % path).new()
 			e.position = Vector2(30 + k * 90, 300)
 			holder.add_child(e)
@@ -55,7 +55,7 @@ func _run() -> void:
 			e._t += 0.05
 			if e.get("_state") != null and frame % 8 == 0:
 				e._state = (frame / 8 + n) % (12 if "boss" in e.get_script().source_code else 4)
-				e._timer = 0.5
+				e.set("_timer" if "_timer" in e else "timer", 0.5)
 		await process_frame
 	print("SONUC: TUM TESTLER GECTI")
 	quit()

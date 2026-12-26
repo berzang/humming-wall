@@ -3,7 +3,7 @@ extends SceneTree
 ## Çalıştırma: Godot.exe --path <proje> -s res://tests/capture_intro.gd -- <çıktı_klasörü>
 
 const SPEED := 2.0
-const SHOTS := [2.5, 7.5, 11.5, 14.5, 16.8, 18.6, 21.5, 27.0, 32.5, 35.5]
+const SHOTS := [1.6, 5.8, 7.6, 10.2, 13.0, 17.0, 21.0, 25.0]
 const PRESS_AT := 33.0
 
 var _t := 0.0

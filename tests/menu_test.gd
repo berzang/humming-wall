@@ -20,6 +20,8 @@ func _initialize() -> void:
 	if _had_backup:
 		_backup = FileAccess.get_file_as_string(SAVE_PATH)
 	inputs.reset_defaults()
+	root.get_node("InputSetup").layout = "keys"
+	root.get_node("InputSetup")._apply_defaults()
 	root.get_node("Game").start_room = "courtyard"
 	world = load("res://scenes/main.tscn").instantiate()
 	root.add_child(world)
@@ -62,25 +64,23 @@ func _run() -> void:
 		await physics_frame
 	Input.action_release("attack")
 	player.attacked.disconnect(counter)
-	_check(count[0] >= 3 and count[0] <= 4, "saniyede %d vuruş (3-4 olmalı)" % count[0])
+	_check(count[0] >= 4 and count[0] <= 5, "saniyede %d vuruş (4-5 olmalı)" % count[0])
 	for i in 30:
 		await physics_frame
 
 	# --- 1) Kılıç savuruşu ---
 	var fig: Node2D = player.get_node("Visual/Body/Figure")
-	var idle: float = fig.call("_sword_angle")
+	var sprite: AnimatedSprite2D = fig.get("_sprite")
 	Input.action_press("attack")
 	for i in 3:
 		await physics_frame
 	Input.action_release("attack")
-	_check(fig.call("is_swinging"), "saldırınca kılıç savruluyor")
-	var mid: float = fig.call("_sword_angle")
+	await process_frame
+	_check(sprite.animation.begins_with("attack"), "saldırınca kılıç animasyonu oynuyor (%s)" % sprite.animation)
 	await _shot("m1_savurus")
 	for i in 30:
 		await physics_frame
-	var after: float = fig.call("_sword_angle")
-	_check(absf(mid - idle) > 0.3, "kılıç açısı savuruşta değişti (%.2f -> %.2f)" % [idle, mid])
-	_check(absf(after - idle) < 0.05, "savuruştan sonra kılıç yerine döndü")
+	_check(sprite.animation == "idle", "savuruştan sonra duruş animasyonuna döndü (%s)" % sprite.animation)
 
 	# --- 2) Esc menüsü ---
 	await _press_action("quit")
@@ -109,7 +109,7 @@ func _run() -> void:
 	# --- 4) Çakışma: saldırıyı da U yap -> zıplama U'yu kaybeder ---
 	world._on_keys_chosen(_index_of("attack"))
 	await _press_key(KEY_U)
-	_check(inputs.key_name("attack") == "U" and inputs.keys_text("jump") == "(yok)", "aynı tuş başka eylemden alındı")
+	_check(inputs.key_name("attack") == "U" and inputs.keys_text("jump") == "(none)", "aynı tuş başka eylemden alındı")
 
 	# --- 5) Esc ile iptal ---
 	world._on_keys_chosen(_index_of("map"))
@@ -118,9 +118,9 @@ func _run() -> void:
 	_check(world.keys_menu.visible, "iptal tuş ekranını kapatmadı")
 
 	# --- 6) Varsayılanlar ---
-	world._on_keys_chosen(inputs.REBINDABLE.size())
+	world._on_keys_chosen(inputs.REBINDABLE.size() + 1)
 	await _wait(2)
-	_check(inputs.key_name("jump") == "Z" and inputs.key_name("attack") == "X" and inputs.key_name("dash") == "C", "varsayılan tuşlar geri geldi (Z / X / C)")
+	_check(inputs.key_name("jump") == "Z" and inputs.key_name("attack") == "X" and inputs.key_name("dash") == "Shift", "varsayılan tuşlar geri geldi (Z / X / Shift)")
 
 	# --- 7) Geri -> duraklatma menüsü -> Esc -> oyun devam ---
 	await _press_action("quit")

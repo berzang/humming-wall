@@ -77,7 +77,9 @@ func _run() -> void:
 	# --- 6) Saldırıları izle ---
 	var seen := {}
 	var waves := 0
-	for i in 60 * 14:
+	for i in 60 * 60:  # saldırılar rastgele: hepsi görülünce biter
+		if i > 200 and waves > 0 and seen.has(5) and seen.has(8) and seen.has(13):
+			break
 		await physics_frame
 		seen[boss.get("_state")] = true
 		for n in world.room.get_children():
@@ -92,6 +94,7 @@ func _run() -> void:
 	var states: Array = seen.keys()
 	_check(seen.has(4) or seen.has(5), "sıçrayış saldırısı yapıldı (durumlar: %s)" % str(states))
 	_check(seen.has(7) or seen.has(8), "hücum saldırısı yapıldı")
+	_check(seen.has(13), "tırpan saldırısı yapıldı")
 	_check(waves > 0, "yere vurunca şok dalgası çıktı")
 
 	# --- 7) 2. evre: gölge topları ---
@@ -111,7 +114,7 @@ func _run() -> void:
 	while is_instance_valid(boss) and boss.hp > 0:
 		boss.take_hit(1, Vector2.RIGHT)
 		await _wait(2)
-	await _wait(150)
+	await _wait(330)  # ağır çekim ve ölüm sahnesi
 	_check(not is_instance_valid(boss), "Gölge Muhafızı yenildi")
 	_check(game.bosses.has("warden") and game.has_ability("dash"), "Gölge Atılımı yeteneği kazanıldı")
 	_check(world.room.get("_barriers").is_empty(), "kapı kilidi açıldı")

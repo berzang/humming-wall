@@ -31,8 +31,10 @@ func _run() -> void:
 	var intro: Node = await _open_title()
 	_check(intro._menu[0][0] == "new", "kayıt yokken menü Yeni Oyun ile başlıyor")
 	intro._choose()
+	_check(intro._menu[0][0] == "normal" and intro._menu[1][0] == "easy", "Normal or Easy is asked first")
+	intro._choose()
 	await _enter_world()
-	_check(world.room.id == "tutorial" and game.has_save(), "yeni oyun başladı ve kaydedildi")
+	_check(world.room.id == "forest" and game.has_save(), "yeni oyun başladı ve kaydedildi")
 
 	# --- Görev ve Lenny ---
 	game.flags["tutorial_done"] = true
@@ -62,6 +64,7 @@ func _run() -> void:
 	# --- Durak canı doldurmaz ---
 	game.gold = 123
 	game.set_hp(2)
+	world.player.safe = true  # mağaradaki düşmanlar canı değiştirmesin
 	world.debug_travel("cave")
 	await _wait(200)
 	_check(game.hp == 2, "mağara durağına inince böcek saldırmıyor (can %d)" % game.hp)
@@ -77,7 +80,7 @@ func _run() -> void:
 	game.collect_piece(1, "library")
 	player.global_position = Vector2(35 * 16, 19 * 16 - 11)
 	await _wait(20)
-	_check("2 anahtar daha" in hud._toast.text, "eksik anahtar sayısı yazıyor: %s" % hud._toast.text)
+	_check("2 pieces" in hud._toast.text, "eksik anahtar sayısı yazıyor: %s" % hud._toast.text)
 	await _wait(30)
 	await _shot("v4_kapi")
 	player.global_position = Vector2(26 * 16, 19 * 16 - 11)
@@ -96,7 +99,7 @@ func _run() -> void:
 	game.potions = 1
 	game.bosses["warden"] = true
 	game.abilities["dash"] = true
-	world._on_pause_chosen(4)
+	world._on_pause_chosen(6)
 	await _wait(5)
 	game.new_game()  # bellekteki durum silinsin: her şey dosyadan gelmeli
 	intro = current_scene
@@ -117,7 +120,7 @@ func _run() -> void:
 	intro._choose()
 	await _enter_world()
 	_check(world.room.id == "cave", "son duraktan devam edildi (%s)" % world.room.id)
-	_check(game.gold == 123 and game.hp == 2 and game.potions == 1, "altın, can, iksir geri geldi")
+	_check(game.gold == 123 and game.hp == 2 and game.potions == 1, "altın, can, iksir geri geldi (%d, %d, %d)" % [game.gold, game.hp, game.potions])
 	_check(game.bosses.has("warden") and game.abilities.has("dash") and game.flags.has("seal_open") and game.flags.has("met_lenny"),
 			"boss, yetenek, kapı ve görev geri geldi")
 	_check(world.room.cell(37, 18) == ".", "açılan kapı açık kaldı")
@@ -134,6 +137,8 @@ func _run() -> void:
 	world.debug_travel("warden_hall")
 	await _wait(10)
 	_check(not _sign().visible, "boss yenilmeden tabela görünmüyor")
+
+	await _new_game_shows_story()
 
 	# --- Bozuk kayıt oyunu çökertmez ---
 	game.save_enabled = false
@@ -193,6 +198,24 @@ func _key(action: String) -> void:
 		Input.parse_input_event(ev)
 		await process_frame
 		await process_frame
+
+
+## Kayıt varken Yeni Oyun: önce hikâye oynar, geçilince oyun başlar.
+func _new_game_shows_story() -> void:
+	var intro: Node = await _open_title()
+	intro._move_menu(1)
+	intro._choose()
+	intro._move_menu(1)
+	_check(intro._menu[intro._menu_index][0] == "new", "Yeni Oyun seçili")
+	intro._choose()
+	intro._move_menu(1)
+	intro._choose()  # Easy
+	await _wait(20)
+	_check(intro._state == 0 and intro._timeline.is_running(), "kayıt varken Yeni Oyun hikâyeyi gösteriyor")
+	intro._show_title()  # oyuncu sahneyi geçti
+	await _enter_world()
+	_check(world.room.id == "forest" and game.bosses.is_empty(), "hikâyeden sonra yeni oyun başladı")
+	_check(game.easy() and game.max_hp == 5, "Easy: two more hearts")
 
 
 func _shot(shot_name: String) -> void:

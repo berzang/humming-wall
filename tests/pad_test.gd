@@ -21,6 +21,8 @@ func _run() -> void:
 	var had := FileAccess.file_exists(SAVE_PATH)
 	var backup := FileAccess.get_file_as_string(SAVE_PATH) if had else ""
 	inputs.reset_defaults()
+	root.get_node("InputSetup").layout = "keys"
+	root.get_node("InputSetup")._apply_defaults()
 	root.get_node("Game").start_room = "courtyard"
 	world = load("res://scenes/main.tscn").instantiate()
 	root.add_child(world)

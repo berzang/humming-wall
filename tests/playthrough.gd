@@ -10,7 +10,12 @@ const T := 16.0
 const DT := 1.0 / 60.0
 ## Yetenekle açılan yerler: "oda:hedef" -> yetenek
 const GATES := {"warden_hall:b": "dash", "raven_aerie:b": "double_jump", "ice_sanctum:T": "double_jump",
-	"market:c": "dash+double_jump"}
+	"market:c": "dash+double_jump",
+	"chapel:O": "double_jump", "howling_bridge:O": "double_jump", "frost_garden:O": "double_jump"}
+## Optional rooms and one-way shortcuts: the route finder does not walk through them.
+const DETOURS := ["chapel", "sunken_road", "beacon", "town_square", "town_street", "runa_house"]
+## Reached with a lift or with wall jumps (third_part_test.gd), which the route finder does not know
+const BY_LIFT := ["east_station:c", "mine_gallery:b"]
 
 var world: Node
 var game: Node
@@ -37,6 +42,8 @@ func _initialize() -> void:
 		out = args[1]
 	seed(11 if mode == "full" else 42)
 	game = root.get_node("Game")
+	root.get_node("InputSetup").layout = "keys"
+	root.get_node("InputSetup")._apply_defaults()
 	world = load("res://scenes/main.tscn").instantiate()
 	root.add_child(world)
 	physics_frame.connect(_watch)
@@ -55,7 +62,7 @@ func _watch() -> void:
 		var id: String = world.room.id
 		damage_log[id] = damage_log.get(id, 0) + _last_hp - game.hp
 		if mode.begins_with("boss"):
-			for e in get_nodes_in_group("enemy"):
+			for e in get_nodes_in_group("enemy").filter(func(n: Node) -> bool: return not n.is_in_group("spirit")):
 				var rel: Vector2 = e.global_position - player.global_position
 				print("      vuruldu: boss durumu %d, mesafe (%.0f, %.0f), yerde %s" % [e._state, rel.x, rel.y, player.is_on_floor()])
 		if game.hp == 0:
@@ -72,11 +79,14 @@ func _run() -> void:
 	await _wait(60)
 	player = world.player
 	_last_hp = game.hp
-	if mode == "reach":
+	if mode.begins_with("reach"):  # "reach" ya da parça: "reach:1/4"
 		await _reach_test()
 		return
 	if mode.begins_with("boss"):
 		await _boss_practice()
+		return
+	if mode.begins_with("mini"):
+		await _mini_practice()
 		return
 	if mode.begins_with("oda:"):
 		await _room_practice()
@@ -93,7 +103,7 @@ func _run() -> void:
 	print("  Ölüm: %d   Süre: %.0f sn   Ziyaret: %d oda   Sandık: %d" % [deaths, frame * DT, game.visited.size(), game.opened_chests.size()])
 	for p in problems:
 		print("  [HATA] ", p)
-	var won: bool = game.bosses.has("warden") and game.bosses.has("raven") and game.bosses.has("morvath")
+	var won: bool = game.bosses.has("warden") and game.bosses.has("raven") and (game.bosses.has("morvath") or game.flags.has("first_ending"))
 	print("SONUC: ", "TUM TESTLER GECTI" if won and problems.is_empty() else "BASARISIZ")
 	quit()
 
@@ -114,6 +124,9 @@ func _tutorial() -> void:
 	await _wait(1)
 	await _press("attack", 2)
 	_release_all()
+	await _wait(16)
+	await _press("bow", 3)
+	await _wait(3)
 	await _menu_key("map")
 	await _wait(5)
 	await _menu_key("map")
@@ -135,6 +148,7 @@ func _full_route() -> void:
 	await _door("a", "courtyard")
 	await _door("a", "corridor")
 	await _clear_enemies()
+	await _chest()
 	await _door("b", "tower")
 	await _rest()
 	await _chest()
@@ -299,8 +313,8 @@ func _chapter_two() -> void:
 	await _press("interact", 2)
 	await _wait(40)
 	await _shot("teras")
-	if not game.flags.has("elara_crown"):
-		problems.append("Elara'nın tacı incelenemedi")
+	if not game.flags.has("runa_ring"):
+		problems.append("Runa'nın yüzüğü incelenemedi")
 	if mode == "full":
 		await _rest()
 		await _door("a", "raven_aerie")
@@ -328,7 +342,7 @@ func _travel_path(target: String) -> void:
 			var id: String = queue.pop_front()
 			for l: String in RoomDB.ROOMS[id]["doors"]:
 				var to: String = RoomDB.ROOMS[id]["doors"][l][0]
-				if not prev.has(to):
+				if not prev.has(to) and (to == target or not to in DETOURS):
 					prev[to] = [id, l]
 					queue.append(to)
 		var at := target
@@ -368,25 +382,42 @@ func _boss_practice() -> void:
 	var second := mode != "boss1"
 	var third := mode == "boss3"
 	var wins := 0
-	for i in 6:
+	var easy := OS.get_environment("EASY") != ""
+	for i in 4:
 		game.flags["tutorial_done"] = true
 		game.bosses.clear()
-		game.max_hp = 6
+		game.max_hp = 4  # what the player has when he gets there: three hearts and the one in the street
+		if easy:
+			game.flags["easy"] = true
 		if second:
 			game.abilities["dash"] = true
 			game.purchased["sharp_sword"] = 1
-			game.potions = 1
-		if third:
-			game.abilities["double_jump"] = true
-			game.max_hp = 7
 			game.potions = 2
+			for who in ["healer", "mila", "smith", "fiddler"]:
+				game.flags["freed:" + who] = true
+		if third:
+			game.flags["freed:archer"] = true
+			game.purchased["crystal_sword"] = 1
+			game.max_hp = 5
+			game.potions = 3
+			if OS.get_environment("BASIC") != "":  # somebody who bought almost nothing
+				game.purchased.erase("crystal_sword")
+				game.max_hp = 4
+				game.potions = 1
 			game.flags["morvath_met"] = true
+			game.flags["morvath_woke"] = true
+		if OS.get_environment("HEARTS") != "":
+			game.max_hp = int(OS.get_environment("HEARTS"))
+		if OS.get_environment("POTIONS") != "":
+			game.potions = int(OS.get_environment("POTIONS"))
+		if easy:
+			game.max_hp += 2
 		game.heal_full()
 		player._invuln = 0.0
-		world.debug_travel("throne" if third else ("raven_aerie" if second else "warden_hall"))
+		world.debug_travel("crystal_throne" if third else ("ice_church" if second else "warden_hall"))
 		await _wait(5)
 		if third:
-			await _fight_morvath(i + 1)
+			await _fight_king(i + 1)
 			if is_instance_valid(world) and not player.is_dead():
 				wins += 1
 			world.set("_leaving", true)
@@ -408,8 +439,93 @@ func _boss_practice() -> void:
 			await _until_ready()
 		else:
 			wins += 1
-	print("  %d / 6 kazandı" % wins)
+	print("  %d / 4 kazandı" % wins)
+	print("SONUC: ", "TUM TESTLER GECTI" if wins > 0 else "BASARISIZ")
 	quit()
+
+
+## Can the mini bosses be beaten with the equipment the player has at that point? -- mini:bram
+func _mini_practice() -> void:
+	var id: String = mode.split(":")[1]
+	var rooms := {"bram": ["chapel", 20.0], "beacon": ["beacon", 28.0]}
+	var wins := 0
+	for i in 5:
+		game.flags["tutorial_done"] = true
+		game.bosses.clear()
+		game.max_hp = 5 if id == "bram" else 6
+		if id != "bram":
+			game.abilities["dash"] = true
+			game.purchased["sharp_sword"] = 1
+		game.heal_full()
+		player._invuln = 0.0
+		world.debug_travel(rooms[id][0])
+		player.global_position = Vector2(rooms[id][1] * T, 22 * T - 11)
+		await _wait(5)
+		var boss: Node2D = get_nodes_in_group("enemy").filter(func(e: Node) -> bool: return "boss_id" in e and not e.is_queued_for_deletion())[0]
+		var began := frame
+		await _fight_mini(boss)
+		_log("%s: %s (%.0f sn, boss %d)" % [id, "ÖLDÜ" if player.is_dead() else "yendi", (frame - began) * DT, boss.hp if is_instance_valid(boss) else 0])
+		if player.is_dead():
+			await _until_ready()
+		else:
+			wins += 1
+			await _wait(120)
+	print("  %d / 5 kazandı" % wins)
+	print("SONUC: ", "TUM TESTLER GECTI" if wins > 0 else "BASARISIZ")
+	quit()
+
+
+## Simple player: strikes from the tip of the sword, jumps over runs, steps back from warnings.
+func _fight_mini(boss: Node2D) -> void:
+	var began := frame
+	var jump := 0
+	while is_instance_valid(boss) and boss.hp > 0 and not player.is_dead() and frame - began < 60 * 150:
+		var dx := boss.global_position.x - player.global_position.x
+		var dist := absf(dx)
+		var dir := signf(dx)
+		var state: int = boss._state
+		var anim: String = boss.boss_id
+		var retreat := false
+		var over := false
+		match anim:
+			"bram":
+				retreat = state in [1, 2]          # sword cut
+				over = state == 4 and dist < 98.0  # shield run
+			"beacon":
+				retreat = state == 5
+		for n in world.room.get_children():
+			if n is Area2D and n.get_script():
+				var file: String = n.get_script().resource_path.get_file()
+				var gap: float = n.global_position.x - player.global_position.x
+				if file == "shockwave.gd" and signf(-gap) == n.direction and absf(gap) < 52.0:
+					over = true
+				elif file == "thrown_sword.gd" and absf(gap) < 60.0:
+					over = true
+				elif file == "fire_column.gd" and absf(gap) < 34.0:
+					retreat = true
+				elif file == "projectile.gd" and n.global_position.distance_to(player.global_position) < 44.0:
+					_tap_attack()
+		_hold("move_left", false)
+		_hold("move_right", false)
+		var near := 46.0
+		if over and player.is_on_floor():
+			jump = 26
+		if over or jump > 0:
+			_hold("move_right" if dir > 0.0 else "move_left", true)
+		elif retreat:
+			_hold("move_left" if dir > 0.0 else "move_right", dist < 130.0)
+		elif dist > near + 8.0:
+			_hold("move_right" if dir > 0.0 else "move_left", true)
+		elif dist < near - 6.0:
+			_hold("move_left" if dir > 0.0 else "move_right", true)
+		elif player.facing != int(dir):
+			_hold("move_right" if dir > 0.0 else "move_left", true)
+		jump -= 1
+		_hold("jump", jump > 2)
+		if dist < near + 18.0 and player.facing == int(dir):
+			_tap_attack()
+		await _wait(1)
+	_release_all()
 
 
 # ------------------------------------------------------------------ Ulaşılabilirlik testi
@@ -420,9 +536,18 @@ func _reach_test() -> void:
 	game.flags["tutorial_done"] = true
 	game.bosses["warden"] = true
 	game.bosses["raven"] = true
+	for id: String in ["bram", "ember", "beacon"]:
+		game.bosses[id] = true
+	game.flags["lenny_told"] = true
+	game.open_secrets = true
 	var count := 0
+	var part := mode.trim_prefix("reach").trim_prefix(":").split("/")
+	var number := -1
 	for id: String in RoomDB.ROOMS:
 		if RoomDB.ROOMS[id].get("hidden", false):
+			continue
+		number += 1
+		if part.size() == 2 and number % int(part[1]) != int(part[0]) - 1:
 			continue
 		game.abilities.clear()
 		_plans.clear()
@@ -438,11 +563,12 @@ func _reach_test() -> void:
 		if _find_cell("P").x >= 0:
 			starts["başlangıç"] = _find_cell("P")
 		var targets := []
-		for ch in ["T", "S", "M", "K", "Q"]:
+		for ch in ["T", "S", "M", "K", "Q", "O", "U", "%"]:
 			if _find_cell(ch).x >= 0:
 				targets.append([ch, _find_cell(ch)])
 		for l: String in world.room.doors:
-			targets.append([l, l])
+			if not (id + ":" + l) in BY_LIFT:
+				targets.append([l, l])
 		for t: Array in targets:
 			var gate: String = GATES.get(id + ":" + t[0], "")
 			if "+" in gate:
@@ -562,8 +688,35 @@ func _goto_cell(c: Vector2i) -> bool:
 	return false
 
 
+## Chests behind a bell gate or behind thorns. [where to stand, side to shoot to] or [bowl of fire, place next to the thorns]
+const BELLS := {"corridor": [Vector2i(51, 9), -1.0], "crystal_gate": [Vector2i(27, 12), -1.0]}
+const THORNS := {"sewer": [Vector2i(23, 17), Vector2i(37, 14)], "frost_garden": [Vector2i(11, 12), Vector2i(26, 13)]}
+
+
+func _open_way() -> void:
+	var id: String = world.room.id
+	for tries in 8:
+		await _travel_path(id)
+		if BELLS.has(id) and not game.flags.has("gate:" + id):
+			if await _goto_cell(BELLS[id][0]):
+				await _face(BELLS[id][1])
+				await _press("bow", 3)
+				await _wait(45)
+		elif THORNS.has(id) and not game.flags.has("thorns:" + id):
+			if await _goto_cell(THORNS[id][0]):
+				await _press("interact", 2)
+				await _goto_cell(THORNS[id][1])
+				await _wait(75)
+		else:
+			_log("the way is open (%s)" % id)
+			return
+	problems.append("the way to the chest stays closed in " + id)
+
+
 func _chest() -> void:
 	var id: String = world.room.id
+	if BELLS.has(id) or THORNS.has(id):
+		await _open_way()
 	var c := _find_cell("T")
 	var ok := false
 	for dx in [-1, 1, -2, 2, -1, 1]:
@@ -763,7 +916,8 @@ func _fight_boss(attempt: int) -> void:
 	_log("boss denemesi %d" % attempt)
 	var boss: Node2D = null
 	for e in get_nodes_in_group("enemy"):
-		boss = e
+		if not e.is_in_group("spirit") and not e.is_queued_for_deletion():
+			boss = e
 	if boss == null:
 		return
 	var shot := false
@@ -796,11 +950,13 @@ func _fight_boss(attempt: int) -> void:
 					_hold("move_left" if d.x > 0.0 else "move_right", dist < 120.0)
 			5:  # sıçrayış: boş tarafa kaç
 				_hold("move_right" if open_side > 0.0 else "move_left", dist < 110.0)
+			12, 13, 14, 15:  # tırpan / gölge patlaması: menzilden çık
+				_hold("move_left" if d.x > 0.0 else "move_right", dist < 112.0)
 			_:
 				# Kılıcın ucuyla vur, gövdesine değme
-				if dist > 43.0:
+				if dist > 50.0:
 					_hold("move_right" if d.x > 0.0 else "move_left", true)
-				elif dist < 35.0:
+				elif dist < 42.0:
 					_hold("move_left" if d.x > 0.0 else "move_right", true)
 		for n in world.room.get_children():
 			if n.get_script() and n.get_script().resource_path.ends_with("shockwave.gd"):
@@ -811,9 +967,9 @@ func _fight_boss(attempt: int) -> void:
 			jump_hold = 24
 		jump_hold -= 1
 		_hold("jump", jump_hold > 2)
-		if dist < 50.0 and player.facing == int(dir):
+		if dist < 62.0 and player.facing == int(dir):
 			_tap_attack()
-		elif dist <= 40.0 and player.facing != int(dir):
+		elif dist <= 48.0 and player.facing != int(dir):
 			_hold("move_left", false)
 			_hold("move_right", false)
 			_hold("move_right" if d.x > 0.0 else "move_left", true)
@@ -824,7 +980,7 @@ func _fight_boss(attempt: int) -> void:
 		await _wait(60)
 	else:
 		_log("BOSS YENİLDİ (%.0f sn)" % ((frame - began) * DT))
-		await _wait(150)  # ölüm sahnesi ve ödül
+		await _wait(330)  # ölüm sahnesi ve ödül
 		await _shot("zafer")
 
 
@@ -911,6 +1067,109 @@ func _fight_raven(attempt: int) -> void:
 
 
 ## Son boss. Pençeden uzaklaşır, dalga ve hücumun üstünden çift zıplar, dinlenirken vurur.
+## The god-king: blocks the sword, jumps over the wheel, walks out of crystals and blades, strikes when he stands.
+## It is not a perfect player: it only looks at things every few frames.
+func _fight_king(attempt: int) -> void:
+	_log("God-king, try %d" % attempt)
+	await _wait(10)
+	_hold("move_left", true)
+	await _wait(80)
+	_release_all()
+	var boss: Node2D = get_nodes_in_group("boss")[0]
+	var began := frame
+	var marks := [frame]
+	var phase := 1
+	var jump := -1
+	var go := 0.0
+	var hurt := [0, 0, 0, 0]
+	var hp := int(game.hp)
+	while is_instance_valid(boss) and boss.hp > 0 and not player.is_dead():
+		if frame - began > 60 * 300:
+			problems.append("the god-king took longer than five minutes")
+			break
+		if world.dialog.visible:
+			_release_all()
+			await _menu_key("jump")
+			continue
+		if not player.input_enabled:
+			_release_all()
+			await _wait(1)
+			hp = game.hp
+			continue
+		if boss._phase != phase:
+			phase = boss._phase
+			marks.append(frame)
+		if game.hp < hp:
+			hurt[phase] += hp - game.hp
+		hp = game.hp
+		var d := boss.global_position - player.global_position
+		var dist := absf(d.x)
+		var toward := signf(d.x)
+		var low: bool = boss.global_position.y > 300.0
+		if frame % 5 == 0:
+			go = 0.0
+			if boss._wheel:
+				go = 0.0
+			elif low:
+				go = toward if dist > 52.0 else (-toward if dist < 34.0 else 0.0)
+			else:
+				go = toward if dist > 40.0 else 0.0
+			# out of the way of crystals and blades
+			var x := player.global_position.x
+			var danger := func(at: float) -> bool:
+				return get_nodes_in_group("king_hazard").any(func(n: Node2D) -> bool: return n.time_left() < 0.9 and absf(n.global_position.x - at) < 30.0)
+			if danger.call(x):
+				for step in [12.0, 24.0, 36.0, 48.0, 60.0, 72.0]:
+					if not danger.call(x + step) and x + step < 740.0:
+						go = 1.0
+						break
+					if not danger.call(x - step) and x - step > 28.0:
+						go = -1.0
+						break
+			elif go != 0.0 and danger.call(x + go * 20.0):
+				go = 0.0
+		var block: bool = low and boss._state == 1 and not boss._wheel and dist < 130.0 and (boss._strike_left > 0.0 or (boss._hand_glow > 0.0 and boss._hand_glow < 0.14))
+		if boss._wheel and boss._speed < 1000.0 and dist < 96.0 and boss._face == -toward and player.is_on_floor() and jump < 0:
+			jump = 0
+		if jump >= 0:
+			jump += 1
+			_hold("jump", jump < 20)
+			if jump > 30 and player.is_on_floor():
+				jump = -1
+		for p: Node2D in get_nodes_in_group("projectile"):
+			if p.global_position.distance_to(player.global_position) < 46.0:
+				_tap_attack()
+		if block and player.is_on_floor():
+			_hold("move_left", false)
+			_hold("move_right", false)
+			if player.facing != int(toward):
+				_hold("move_right" if toward > 0.0 else "move_left", true)
+			_hold("block", true)
+			await _wait(1)
+			continue
+		_hold("block", false)
+		if low and dist < 62.0 and not boss._wheel:
+			if player.facing == int(toward):
+				_tap_attack()
+			else:
+				go = toward
+		elif not low and game.has_arrows() and frame % 40 == 0:
+			_hold("bow", true)
+			await _wait(2)
+			_hold("bow", false)
+		_hold("move_right", go > 0.0)
+		_hold("move_left", go < 0.0)
+		if game.hp <= 2 and game.potions > 0 and low and boss._state == 2:
+			await _maybe_drink()
+		await _wait(1)
+	_release_all()
+	marks.append(frame)
+	var times := []
+	for i in marks.size() - 1:
+		times.append("%.0f" % ((marks[i + 1] - marks[i]) * DT))
+	_log("%s after %.0f s, seconds for each phase %s, hearts lost %s" % ["KING BEATEN" if not is_instance_valid(boss) or boss.hp <= 0 else "king wins (%d/%d)" % [boss.hp, boss.max_hp], (frame - began) * DT, times, hurt.slice(1)])
+
+
 func _fight_morvath(attempt: int) -> void:
 	_log("Morvath denemesi %d" % attempt)
 	var boss: Node2D = null
@@ -918,6 +1177,8 @@ func _fight_morvath(attempt: int) -> void:
 		boss = e
 	if boss == null:
 		return
+	var far := 41.0
+	var near := 31.0
 	var began := frame
 	var jump := -1        # zıplamanın kaçıncı karesi (-1: yerde)
 	var bolt_x := 0.0
@@ -951,9 +1212,9 @@ func _fight_morvath(attempt: int) -> void:
 			_:
 				if st == 8 and boss._last_attack == "lightning":
 					go = signf(bolt_x - player.global_position.x) if absf(bolt_x - player.global_position.x) > 4.0 else 0.0
-				elif dist > 41.0:
+				elif dist > far:
 					go = toward
-				elif dist < 31.0:
+				elif dist < near:
 					go = -toward
 		for n in world.room.get_children():
 			if n.get_script() and n.get_script().resource_path.ends_with("shockwave.gd"):
@@ -970,7 +1231,7 @@ func _fight_morvath(attempt: int) -> void:
 			_hold("jump", jump < 18 or (jump >= 21 and jump < 44))
 			if jump > 48 and player.is_on_floor():
 				jump = -1
-		if dist < 50.0 and absf(d.y) < 40.0 and st != 4:
+		if dist < far + 9.0 and absf(d.y) < 70.0 and st != 4:
 			if player.facing == int(toward):
 				_tap_attack()
 			else:
@@ -1003,12 +1264,12 @@ func _finale() -> void:
 		if not player.is_dead():
 			break
 	for i in 1500:  # final konuşması ve son ekran
-		if game.bosses.has("morvath"):
+		if (game.bosses.has("morvath") or game.flags.has("first_ending")):
 			break
 		if world.dialog.visible:
 			await _menu_key("jump")
 		await _wait(1)
-	if not game.bosses.has("morvath"):
+	if not (game.bosses.has("morvath") or game.flags.has("first_ending")):
 		problems.append("Morvath 30 denemede yenilemedi")
 	await _wait(5)
 
@@ -1021,7 +1282,7 @@ func _cellc(x: int, y: int) -> String:
 
 func _solid(x: int, y: int) -> bool:
 	var c := _cellc(x, y)
-	return c == "#" or c == "X"
+	return c == "#" or c == "X" or c == "W" or c == "Z"
 
 
 func _is_spike(x: int, y: int) -> bool:
@@ -1111,13 +1372,13 @@ func _edges(c: Vector2i) -> Array:
 		if strict:  # kenardan tam hızla çıkış ve düşerken geç zıplama
 			for off in [0.0, 8.0, 12.0]:
 				for late in [0, 4, 8, 12, 16, 20, 24]:
-					_simulate(c, dir, late == 0, 0, 200, found, {"off": off, "vx": 140.0, "late": late})
+					_simulate(c, dir, late == 0, 0, 200, found, {"off": off, "vx": player.run_speed, "late": late})
 					if can_double:
 						for j in [18, 30, 42]:
-							_simulate(c, dir, late == 0, 0, 200, found, {"off": off, "vx": 140.0, "late": late, "double": late + j})
+							_simulate(c, dir, late == 0, 0, 200, found, {"off": off, "vx": player.run_speed, "late": late, "double": late + j})
 					if can_dash:
 						for d in [6, 14, 22, 30]:
-							_simulate(c, dir, late == 0, 0, 200, found, {"off": off, "vx": 140.0, "late": late, "dash": late + d})
+							_simulate(c, dir, late == 0, 0, 200, found, {"off": off, "vx": player.run_speed, "late": late, "dash": late + d})
 	var list := found.values()
 	_plans[key][c] = list
 	return list
@@ -1179,7 +1440,7 @@ func _simulate(c: Vector2i, dir: int, jump: bool, delay: int, length: int, found
 			if lands and bottom <= floor_y + 8.0:
 				p.y = floor_y - 11.0
 				if left_ground:
-					if absf(v.x) > 145.0:  # atılımla inince biraz kayar
+					if absf(v.x) > player.run_speed + 5.0:  # atılımla inince biraz kayar
 						p.x += signf(v.x) * v.x * v.x / (2.0 * player.ground_decel)
 					var cell := Vector2i(floori(p.x / T), row - 1)
 					# kenara kıl payı basan inişlere güvenme

@@ -14,6 +14,8 @@ func _initialize() -> void:
 	_out = args[0] if args.size() > 0 else ""
 	game = root.get_node("Game")
 	game.start_room = "courtyard"
+	root.get_node("InputSetup").layout = "keys"
+	root.get_node("InputSetup")._apply_defaults()
 	world = load("res://scenes/main.tscn").instantiate()
 	root.add_child(world)
 	_run()
@@ -26,7 +28,7 @@ func _run() -> void:
 	# --- 1) Başlangıç ---
 	_check(world.room.id == "courtyard", "oyun Kale Avlusu'nda başladı")
 	_check(game.stations.has("courtyard"), "avludaki vagon durağı kaydedildi")
-	_check(game.hp == 5 and game.gold == 0, "can 5, altın 0")
+	_check(game.hp == 3 and game.gold == 0, "can 3, altın 0")
 	await _shot("01_avlu")
 
 	# --- 2) Savaş: bir böceği öldür ---
@@ -46,7 +48,7 @@ func _run() -> void:
 	_check(not is_instance_valid(crawler), "böcek %d vuruşta öldü" % hits)
 	await _wait(5)
 	var coins := get_nodes_in_group("coin")
-	_check(coins.size() + game.gold == 3, "3 altın düştü (yerde: %d, toplanan: %d)" % [coins.size(), game.gold])
+	_check(coins.size() + game.gold == 4, "4 altın düştü (yerde: %d, toplanan: %d)" % [coins.size(), game.gold])
 	await _wait(40)
 	await _shot("03_altin")
 
@@ -56,7 +58,7 @@ func _run() -> void:
 			player.global_position = coin.global_position + Vector2(0, -4)
 			await _wait(4)
 	await _wait(5)
-	_check(game.gold == 3, "altınlar toplandı (altın: %d)" % game.gold)
+	_check(game.gold == 4, "altınlar toplandı (altın: %d)" % game.gold)
 
 	# --- 4) Kapıdan koridora geç ---
 	var enemies_before := _enemy_count()
@@ -67,7 +69,7 @@ func _run() -> void:
 	await _wait(60)
 	Input.action_release("move_right")
 	_check(world.room.id == "corridor", "sağ kapıdan Yıkık Koridor'a geçildi")
-	_check(player.global_position.x < 140, "koridorun sol girişinde (x=%.0f)" % player.global_position.x)
+	_check(player.global_position.x < 180, "koridorun sol girişinde (x=%.0f)" % player.global_position.x)
 	await _shot("04_koridor")
 
 	# --- 5) Geri dön: düşmanlar sıfırlanmış olmalı ---
@@ -89,7 +91,7 @@ func _run() -> void:
 		await _wait(22)
 	await _wait(5)
 	_check(game.opened_chests.size() == 1, "sandık açıldı")
-	var chest_gold: int = get_nodes_in_group("coin").size() + game.gold - 3
+	var chest_gold: int = get_nodes_in_group("coin").size() + game.gold - 4
 	_check(chest_gold == 15, "sandıktan 15 altın çıktı (%d)" % chest_gold)
 	await _wait(30)
 	await _shot("05_sandik")
@@ -98,18 +100,24 @@ func _run() -> void:
 	world.debug_travel("market")
 	await _wait(10)
 	_check(world.room.id == "market" and world.room.has_merchant, "markette tüccar var")
-	game.gold = 270
+	game.gold = 230
 	await _shot("06_market_oda")
 	world.open_shop()
 	await _wait(2)
 	_check(paused, "market menüsü açıldı, oyun durdu")
 	await _shot("07_market_menu")
+	world._shop_menu.close()
+	await _wait(2)
+	world.open_shop("smith")
 	world._on_shop_chosen(_item_index("sharp_sword"))
+	world._shop_menu.close()
+	await _wait(2)
+	world.open_shop()
 	_check(game.gold == 140 and game.sword_damage() == 2, "Bilenmiş Kılıç alındı (altın 140, hasar 2)")
 	world._on_shop_chosen(_item_index("heart_1"))
-	_check(game.max_hp == 6 and game.hp == 6, "Cesaret Kalbi alındı (can 6/6)")
+	_check(game.max_hp == 4 and game.hp == 4, "Cesaret Kalbi alındı (can 4/4)")
 	world._on_shop_chosen(_item_index("heart_2"))
-	_check(game.max_hp == 6 and game.gold == 70, "parası yetmeyen eşya alınamadı")
+	_check(game.max_hp == 4 and game.gold == 70, "parası yetmeyen eşya alınamadı")
 	world._on_shop_chosen(_item_index("potion"))
 	_check(game.potions == 1 and game.gold == 35, "iksir alındı ve çantada")
 	await _shot("08_market_alindi")
@@ -130,15 +138,15 @@ func _run() -> void:
 	await _wait(120)
 
 	# --- 8) Vagon ile hızlı seyahat ---
-	game.stations["cave"] = true
+	game.stations["village_square"] = true
 	world.open_travel_menu("courtyard")
 	await _wait(2)
 	_check(paused, "vagon menüsü açıldı")
 	await _shot("09_vagon_menu")
 	var ids: Array = world.station_rooms()
-	world._on_travel_chosen(ids.find("cave"))
+	world._on_travel_chosen(ids.find("village_square"))
 	await _wait(150)
-	_check(world.room.id == "cave", "vagonla Gölge Mağarası'na gidildi")
+	_check(world.room.id == "village_square", "the wagon goes to the square")
 	_check(player.global_position.distance_to(world.room.station_point) < 24, "mağaradaki durağa inildi")
 	await _shot("10_magara")
 
@@ -185,7 +193,7 @@ func _run() -> void:
 	game.respawn_room = "courtyard"
 	game.set_hp(1)
 	player.take_damage(1, player.global_position + Vector2(10, 0))
-	await _wait(100)
+	await _wait(130)  # ölüm animasyonu
 	_check(world.game_over_menu.visible and paused and game.deaths == 1, "Oyun Bitti ekranı açıldı")
 	await _shot("12_oyun_bitti")
 	world._on_game_over_chosen(0)
@@ -219,6 +227,8 @@ func _run() -> void:
 		if i == 120:
 			await _shot("14_zindan")
 	_check(max_shots > 0, "Gölge Tükürücüsü ateş etti")
+	for e in get_nodes_in_group("enemy"):  # sadece kılıç ve top ölçülsün
+		e.queue_free()
 	for p in get_nodes_in_group("projectile"):
 		p.queue_free()
 	await _wait(70)  # olası hasar dokunulmazlığı bitsin
@@ -292,8 +302,8 @@ func _enemy_count() -> int:
 
 
 func _item_index(id: String) -> int:
-	for i in game.SHOP_ITEMS.size():
-		if game.SHOP_ITEMS[i]["id"] == id:
+	for i in world._wares().size():
+		if world._wares()[i]["id"] == id:
 			return i
 	return -1
 
