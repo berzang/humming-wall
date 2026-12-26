@@ -12,23 +12,26 @@ var style := "hall"       ## outdoor / hall / cave / crystal
 var theme := Color(0.2, 0.2, 0.3)
 var room_size := Vector2(800, 384)
 var seed_value := 0
+var moon_at := Vector2(120, -70)   ## Only "storm"
 var dawn := 0.0:          ## Sadece "storm": 0 = fırtına ve kızıl ay, 1 = gün doğumu
 	set(v):
 		dawn = v
 		queue_redraw()
 
 var _rng := RandomNumberGenerator.new()
+var _picture: Texture2D
 
 
 func _ready() -> void:
 	z_index = -10 + layer
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF  # follows the camera every frame
 	queue_redraw()
 
 
 func _process(_delta: float) -> void:
-	var cam := get_viewport().get_camera_2d()
-	if cam:
-		position = cam.get_screen_center_position() * (1.0 - depth)
+	# What the screen really shows this frame (smoothed and interpolated camera)
+	var center := get_canvas_transform().affine_inverse() * (get_viewport_rect().size * 0.5)
+	position = center * (1.0 - depth)
 
 
 ## Bu katmanın kaplaması gereken yerel alan.
@@ -41,9 +44,27 @@ func _span() -> Rect2:
 	return Rect2(x0, y0, x1 - x0, y1 - y0)
 
 
+## Hazır pixel art arka planlar: tarz -> her katmanın resmi ("" = bu katman boş).
+const PICTURES := {
+	"hall": ["", "castle", ""],
+	"dungeon": ["", "dungeon", ""],
+	"mine": ["", "mine", ""],
+	"forest": ["forest_far", "forest", ""],
+	"outdoor": ["moon", "mountains", "graveyard"],
+	"cave": ["cave_far", "cave", ""],
+	"crystal": ["", "ice_hall", ""],
+	"church": ["", "church", ""],
+	"town": ["sunset", "roofs", ""],
+	"home": ["", "home", ""],
+}
+
+
 func _draw() -> void:
 	_rng.seed = seed_value * 10 + layer
 	var s := _span()
+	if PICTURES.has(style):
+		_draw_picture(s, PICTURES[style][layer])
+		return
 	match layer:
 		0:
 			_draw_sky(s)
@@ -60,6 +81,58 @@ func _draw() -> void:
 				"crystal": _near_crystal(s)
 				_: _near_hall(s)
 			_draw_fog(s)
+
+
+## Resmi yan yana dizerek katmanı doldurur.
+func _draw_picture(s: Rect2, picture: String) -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if picture == "":
+		if layer == 0:
+			draw_rect(s, {"crystal": Color(0.04, 0.065, 0.15), "church": Color(0.14, 0.13, 0.2)}.get(style, Color(0.05, 0.1, 0.12)))
+		return
+	_picture = load("res://assets/backgrounds/%s.png" % picture)  # üyede tutulur: silinirse beyaz çizilir
+	var tex := _picture
+	var size := tex.get_size()
+	match picture:
+		"moon", "sunset":  # tek parça gökyüzü, iki kat büyük
+			draw_texture_rect(tex, Rect2(-size.x - 40.0, -size.y + 20.0, size.x * 2.0, size.y * 2.0), false)
+			return
+		"forest_far", "forest":  # tall trees: twice the size
+			var y := s.end.y - size.y * 2.0 + 30.0
+			draw_rect(Rect2(s.position.x, s.position.y, s.size.x, maxf(y - s.position.y, 0.0) + 1.0), _corner(tex, 2))
+			_draw_row(tex, s, y, 2.0)
+			draw_rect(Rect2(s.position.x, y + size.y * 2.0, s.size.x, 120.0), _corner(tex, int(size.y) - 1))
+		"cave_far":
+			var y := s.end.y - 40.0 - size.y
+			_draw_row(tex, s, y)
+			draw_rect(Rect2(s.position.x, s.position.y, s.size.x, maxf(y - s.position.y, 0.0) + 1.0), _corner(tex, 0))
+			draw_rect(Rect2(s.position.x, y + size.y, s.size.x, 100.0), _corner(tex, int(size.y) - 1))
+		"castle", "dungeon", "mine", "ice_hall", "church", "home":  # salon duvarı: her yöne tekrar eder
+			var y := s.end.y - 60.0 - size.y
+			while y > s.position.y - size.y:
+				_draw_row(tex, s, y)
+				y -= size.y
+			draw_rect(Rect2(s.position.x, s.end.y - 60.0, s.size.x, 80.0), _corner(tex, 2))
+		_:
+			var y := s.end.y - 60.0 - size.y + (-12.0 if picture == "graveyard" else -8.0)
+			_draw_row(tex, s, y)
+			var below := y + size.y
+			if picture == "cave":  # roots go up into the dark
+				draw_rect(Rect2(s.position.x, s.position.y, s.size.x, maxf(y - s.position.y, 0.0) + 1.0), _corner(tex, 2))
+			draw_rect(Rect2(s.position.x, below, s.size.x, maxf(s.end.y - below, 0.0) + 80.0),
+					Color(0.0, 0.0, 0.125) if style == "outdoor" else _corner(tex, int(size.y) - 1))
+
+
+## Colour of the picture at its left edge: fills the space above and below it.
+func _corner(tex: Texture2D, y: int) -> Color:
+	return tex.get_image().get_pixel(2, y)
+
+
+func _draw_row(tex: Texture2D, s: Rect2, y: float, size := 1.0) -> void:
+	var x := s.position.x - float(seed_value % 200)
+	while x < s.end.x:
+		draw_texture_rect(tex, Rect2(Vector2(roundf(x), roundf(y)), tex.get_size() * size), false)
+		x += tex.get_width() * size
 
 
 # ------------------------------------------------------------------ Gökyüzü
@@ -92,10 +165,10 @@ func _draw_sky(s: Rect2) -> void:
 		"storm":
 			# Kızıl ay, gün doğarken sarı güneşe döner
 			var moon := Color(0.88, 0.13, 0.16).lerp(Color(1.0, 0.93, 0.68), dawn)
-			Art.glow(self, Vector2(120, -70), 190.0, Color(moon, 0.5))
-			draw_circle(Vector2(120, -70), 34.0, moon)
+			Art.glow(self, moon_at, 190.0, Color(moon, 0.5))
+			draw_circle(moon_at, 34.0, moon)
 			for i in 9:  # bulutlar
-				var c := Vector2(_rng.randf_range(-330, 330), _rng.randf_range(-180, -60))
+				var c := Vector2(_rng.randf_range(-330, 330), _rng.randf_range(-180, -60)) + moon_at - Vector2(120, -70)
 				var cloud := Color(0.09, 0.03, 0.09, 0.75).lerp(Color(1.0, 0.82, 0.74, 0.35), dawn)
 				draw_colored_polygon(Art.ellipse(c, Vector2(_rng.randf_range(50, 110), _rng.randf_range(8, 17)), 24), cloud)
 		"hall":

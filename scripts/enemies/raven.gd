@@ -11,7 +11,7 @@ const ProjectileScript := preload("res://scripts/enemies/projectile.gd")
 const PillarScript := preload("res://scripts/enemies/ice_pillar.gd")
 
 const BOSS_ID := "raven"
-const BOSS_NAME := "KRİSTAL KUZGUN"
+const BOSS_NAME := "The Raven"
 const TRIGGER_X := 9 * 16.0
 const FLOOR_Y := 22 * 16.0
 const LEFT := 60.0
@@ -42,13 +42,15 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	add_to_group("boss")
 	super()
 	collision_mask = 0  # uçar: platformlara takılmaz
 	var cs := CollisionShape2D.new()
 	var shape := RectangleShape2D.new()
-	shape.size = Vector2(30, 24)
+	shape.size = Vector2(34, 30)
 	cs.shape = shape
 	add_child(cs)
+	use_sprite("raven", Vector2(86, 128), 0.0, 1.0, Color(0.35, 0.9, 1.0, 0.7))
 
 
 # ------------------------------------------------------------------ Durum makinesi
@@ -71,14 +73,14 @@ func _physics_process(delta: float) -> void:
 				_go(S.HOVER, 0.5)
 		S.HOVER:
 			_face_to(player.global_position.x)
-			_fly_to(Vector2(player.global_position.x + _side * 62.0, HOVER_Y + sin(_t * 3.0) * 8.0), 150.0 * fast, delta)
+			_fly_to(Vector2(player.global_position.x + _side * 62.0, HOVER_Y + sin(_t * 3.0) * 8.0), 175.0 * fast, delta)
 			if _timer <= 0.0:
 				_choose_attack(player)
 		S.DIVE_WINDUP:
 			_fly_to(_from, 330.0, delta)
 			_face_to(_to.x)
 			if _timer <= 0.0 and position.distance_to(_from) < 12.0:
-				_dive_time = 1.2 / fast
+				_dive_time = 1.125 / fast
 				_go(S.DIVE, _dive_time)
 		S.DIVE:
 			var k := clampf(1.0 - _timer / _dive_time, 0.0, 1.0)
@@ -86,12 +88,12 @@ func _physics_process(delta: float) -> void:
 			position = _from.lerp(mid, k).lerp(mid.lerp(_to, k), k)
 			if _timer <= 0.0:
 				_side = -signf(_to.x - _from.x)
-				_go(S.HOVER, 0.8 / fast)
+				_go(S.HOVER, 0.7 / fast)
 		S.FEATHER:
 			_face_to(player.global_position.x)
 			if _timer <= 0.0:
 				_throw_feathers(player)
-				_go(S.HOVER, 1.0 / fast)
+				_go(S.HOVER, 0.875 / fast)
 		S.SLAM_FOLLOW:
 			_fly_to(Vector2(player.global_position.x, 130.0), 340.0, delta)
 			if _timer <= 0.0:
@@ -99,7 +101,7 @@ func _physics_process(delta: float) -> void:
 		S.SLAM:
 			# İnmeden önce kısa bir duraksama: kaçma payı
 			if _timer < 1.75:
-				position.y += 560.0 * delta
+				position.y += 605.0 * delta
 			if position.y >= FLOOR_Y - 14.0:
 				position.y = FLOOR_Y - 14.0
 				_slam()
@@ -166,10 +168,13 @@ func _choose_attack(player: Node2D) -> void:
 func _start_fight() -> void:
 	Sound.music("boss")
 	Sound.play("roar")
-	_go(S.ROAR, 1.6)
+	_go(S.ROAR, 1.6 if Game.flags.has("seen_raven") else 2.3)
 	_shake(4.0, 0.8)
 	get_tree().call_group("room", "lock_doors")
-	get_tree().call_group("hud", "show_boss", BOSS_NAME, hp, max_hp)
+	get_tree().call_group("hud", "show_boss", BOSS_NAME, hp, max_hp, "She sings them into the wall", [0.5])
+	if not Game.flags.has("seen_raven"):
+		Game.flags["seen_raven"] = true
+		get_tree().call_group("world", "boss_camera", self, 1.95)
 
 
 func _throw_feathers(player: Node2D) -> void:
@@ -178,7 +183,7 @@ func _throw_feathers(player: Node2D) -> void:
 	for i in count:
 		var p: Area2D = ProjectileScript.new()
 		p.position = position + Vector2(_face * 8.0, 4.0)
-		p.velocity = Vector2.from_angle(aim + (i - (count - 1) * 0.5) * 0.24) * 195.0
+		p.velocity = Vector2.from_angle(aim + (i - (count - 1) * 0.5) * 0.24) * 210.0
 		p.tint = eye_color
 		get_parent().add_child(p)
 
@@ -243,77 +248,34 @@ func _finish_death() -> void:
 		parent.call_deferred("add_child", coin)
 	parent.call_deferred("add_child", _death_burst())
 	Game.bosses[BOSS_ID] = true
-	Game.abilities["double_jump"] = true
+	var new_story := RoomDB.WORLD.has((get_parent() as Room).id)
+	if not new_story:
+		Game.abilities["double_jump"] = true
 	get_tree().call_group("hud", "hide_boss")
 	get_tree().call_group("world", "play_room_music")
-	get_tree().call_group("hud", "show_lines", [
-		"Yeni yetenek: KUZGUN KANADI  —  havadayken %s ile bir kez daha zıpla" % InputSetup.prompt("jump"),
-		"Artık hazırsın. Lenny'ye geri dön."])
+	get_tree().call_group("hud", "show_lines", ["The singing has stopped. And the rock begins to break.", "A horse is screaming behind the altar."] if new_story else [
+		"New ability: Raven Wings  -  press %s in the air to jump again" % InputSetup.prompt("jump"),
+		"You are ready. Return to Lenny."])
+	if new_story:
+		get_tree().call_group("world", "shake", 5.0, 1.2)
+		(get_parent() as Room).call_deferred("ember_comes")
 	get_tree().call_group("room", "unlock_doors")
+	get_tree().call_group("world", "remember", BOSS_ID)
 	queue_free()
 
 
-# ------------------------------------------------------------------ Çizim
+# ------------------------------------------------------------------ Looks
 
-func _draw() -> void:
-	var tilt := 0.0
-	var flap := sin(_t * 7.0)
+func _process(_delta: float) -> void:
 	match _state:
-		S.DIVE:
-			var k := 1.0 - _timer / _dive_time
-			tilt = lerpf(0.9, -0.9, k)
-			flap = -0.55
-		S.DIVE_WINDUP: flap = 0.9
-		S.SLAM: tilt = 1.45; flap = 1.15
-		S.SLAM_FOLLOW: flap = sin(_t * 18.0)
-		S.STUCK: tilt = 1.3 + sin(_t * 30.0) * 0.04; flap = -0.2 + sin(_t * 22.0) * 0.25
-		S.FEATHER: flap = 1.1
-		S.SLEEP: flap = -0.9
-		S.DYING: tilt = 0.7; flap = -0.7
-	draw_set_transform(Vector2.ZERO, tilt * _face, Vector2(_face, 1))
-	var body := _color(body_color)
-	var dark := _color(body_color.darkened(0.45))
-	var light := _color(body_color.lightened(0.2))
-	var ice := _color(Color(0.55, 0.86, 1.0))
-	Art.glow(self, Vector2.ZERO, 46.0, Color(eye_color, 0.16))
-
-	# Uzak kanat, kuyruk, gövde, yakın kanat
-	_wing(Vector2(2, -5), flap * 0.85, dark, ice.darkened(0.35))
-	for i in 4:
-		var a := PI + 0.35 - i * 0.2
-		var tip := Vector2(-10, 2) + Vector2.from_angle(a) * (22.0 - absf(i - 1.5) * 3.0)
-		draw_colored_polygon(PackedVector2Array([Vector2(-8, -2), tip, Vector2(-8, 5)]), dark if i % 2 == 0 else body)
-	draw_colored_polygon(Art.ellipse(Vector2(0, 0), Vector2(15, 9.5), 26), body)
-	draw_colored_polygon(Art.ellipse(Vector2(5, 3), Vector2(8, 5), 18), light)
-	# Göğsündeki kristal
-	Art.glow(self, Vector2(7, 3), 13.0, Color(eye_color, 0.7))
-	draw_colored_polygon(PackedVector2Array([Vector2(7, -2), Vector2(10, 3), Vector2(7, 9), Vector2(4, 3)]), _color(eye_color.lightened(0.3)))
-	# Pençeler
-	for px: float in [-2.0, 4.0]:
-		draw_line(Vector2(px, 8), Vector2(px + 1, 14), dark, 1.6)
-		draw_line(Vector2(px + 1, 14), Vector2(px + 4, 15), ice, 1.2)
-	# Baş, kristal taç, gaga, göz
-	var head := Vector2(15, -8)
-	draw_colored_polygon(Art.ellipse(head, Vector2(8, 7), 20), body)
-	for i in 3:
-		var b := head + Vector2(-5 + i * 3.0, -5)
-		draw_colored_polygon(PackedVector2Array([b + Vector2(-1.6, 1), b + Vector2(-4.0 + i, -9.0 + absf(i - 1) * 2.0), b + Vector2(1.6, 1)]), ice)
-	draw_colored_polygon(PackedVector2Array([head + Vector2(6, -3.5), head + Vector2(20, 2.5), head + Vector2(6, 4)]), _color(Color(0.75, 0.9, 1.0)))
-	draw_line(head + Vector2(6, 1), head + Vector2(17, 2.2), dark, 1.0)
-	Art.glow(self, head + Vector2(2.5, -1), 9.0, Color(eye_color, 0.8))
-	draw_circle(head + Vector2(2.5, -1), 1.8, _color(eye_color.lightened(0.4)))
-	_wing(Vector2(-2, -5), flap, body, ice)
-
-
-## Uçları buz tüylü kanat. flap: -1 (aşağıda) .. 1 (yukarıda)
-func _wing(root: Vector2, flap: float, color: Color, tip_color: Color) -> void:
-	var up := -flap * 0.95
-	for i in 6:
-		var a := PI + 0.15 - i * 0.16 * (1.0 if flap > 0.0 else 0.8) - up * 0.95
-		var length := 40.0 - i * 4.0
-		var out := Vector2.from_angle(a)
-		var side := Vector2(-out.y, out.x) * 4.2
-		var start := root + Vector2(4.0 - i * 1.6, 0)
-		var tip := start + out * length
-		draw_colored_polygon(PackedVector2Array([start - side, tip, start + side]), color)
-		draw_colored_polygon(PackedVector2Array([start.lerp(tip, 0.68) - side * 0.32, tip, start.lerp(tip, 0.68) + side * 0.32]), tip_color)
+		S.DIVE, S.SLAM, S.STUCK: play_anim("dive")
+		S.DIVE_WINDUP, S.FEATHER, S.SLAM_FOLLOW, S.PILLARS, S.ROAR: play_anim("attack")
+		_: play_anim("idle")
+	var tilt := 0.0
+	if _state == S.DIVE:
+		tilt = lerpf(0.5, -0.5, 1.0 - _timer / _dive_time)
+	elif _state == S.STUCK:
+		tilt = 0.25 + sin(_t * 30.0) * 0.03
+	_anim.rotation = tilt * _face
+	_anim.speed_scale = 1.6 if _phase == 2 else 1.0
+	_update_anim(_face, 1.0 if _state in [S.DIVE_WINDUP, S.FEATHER, S.SLAM_FOLLOW] else 0.0)

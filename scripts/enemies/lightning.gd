@@ -32,7 +32,7 @@ func _physics_process(delta: float) -> void:
 		Sound.play("thunder")
 	for body in get_overlapping_bodies():
 		if body is Player:
-			body.take_damage(1, global_position)
+			body.take_damage(1, global_position, false)
 	if _age > warn_time + strike_time:
 		queue_free()
 

@@ -30,7 +30,7 @@ func _physics_process(delta: float) -> void:
 	if t > WARN + 0.05 and t < WARN + UP - 0.12:
 		for body in get_overlapping_bodies():
 			if body is Player:
-				body.call("take_damage", 1, global_position)
+				body.call("take_damage", 1, global_position, false)
 	if t > WARN + UP:
 		queue_free()
 

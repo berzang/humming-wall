@@ -1,30 +1,40 @@
 class_name Player
 extends CharacterBody2D
-## Şövalye: koşma, zıplama, kılıç saldırısı (yan / yukarı / havada aşağı), can ve hasar alma.
+## Aren, the young hunter: running, jumping, sword (side / up / down in the air), bow, health and damage.
 ## Değerleri Inspector'dan oyun açıkken bile değiştirip "his" ayarı yapabilirsin.
+
+const OathfireScript := preload("res://scripts/oathfire.gd")
+const ArrowScript := preload("res://scripts/arrow.gd")
 
 signal died
 signal jumped
 signal attacked(dir: Vector2)
+signal shot(strong: bool)
+signal blocked(perfect: bool)
 
+const LOOK_AHEAD := 34.0
+const RIDE_LOOK_AHEAD := 150.0  ## On the horse the camera shows more of the road
+const FLAME_TIME := 10.0        ## Seconds until the carried flame goes out
+const Brazier := preload("res://scripts/world/brazier.gd")
+const BOW_HAND := Vector2(0, -14)  ## Where arrows start when he aims freely
 const LAYER_WORLD := 1
 const LAYER_PLAYER := 2
 const LAYER_ENEMY := 4
 const LAYER_HAZARD := 16
 
 @export_group("Koşu")
-@export var run_speed := 140.0
-@export var ground_accel := 1600.0   ## Yerde hızlanma (yüksek = daha keskin)
-@export var ground_decel := 2000.0   ## Yerde durma
-@export var air_accel := 1100.0
-@export var air_decel := 800.0
+@export var run_speed := 162.5
+@export var ground_accel := 2100.0   ## Yerde hızlanma (yüksek = daha keskin)
+@export var ground_decel := 2450.0   ## Yerde durma
+@export var air_accel := 1500.0
+@export var air_decel := 1050.0
 
 @export_group("Zıplama")
 @export var jump_height := 66.0       ## Piksel cinsinden en yüksek nokta (~4 karo)
-@export var time_to_peak := 0.36      ## Tepeye çıkış süresi (saniye)
-@export var fall_gravity_mult := 1.7  ## Düşerken yerçekimi çarpanı (daha "ağır" iniş)
+@export var time_to_peak := 0.34      ## Tepeye çıkış süresi (saniye)
+@export var fall_gravity_mult := 1.775  ## Düşerken yerçekimi çarpanı (daha "ağır" iniş)
 @export var jump_cut_mult := 0.4      ## Tuş erken bırakılınca kalan yukarı hız oranı
-@export var max_fall_speed := 420.0
+@export var max_fall_speed := 450.0
 @export var coyote_time := 0.1        ## Kenardan düştükten sonra zıplama hakkı
 @export var jump_buffer_time := 0.12  ## Yere değmeden önce basılan zıplamayı hatırla
 
@@ -34,24 +44,42 @@ const LAYER_HAZARD := 16
 @export var can_jump_after_falling := true
 
 @export_group("Saldırı")
-@export var attack_cooldown := 0.26   ## İki vuruş arası süre (saniye)
+@export var attack_cooldown := 0.235   ## İki vuruş arası süre (saniye)
 @export var attack_active_time := 0.09
 @export var attack_buffer_time := 0.12 ## Biraz erken basılan saldırıyı hatırla (hızlı basınca vuruş kaybolmasın)
 @export var pogo_velocity := -320.0   ## Havada aşağı vurunca zıplama hızı
-@export var recoil_speed := 110.0     ## Yana vurunca geri sekme
+@export var recoil_speed := 55.0     ## Yana vurunca geri sekme
 
-@export_group("Gölge Atılımı")
-@export var dash_speed := 340.0
+@export_group("Bow")
+@export var arrow_speed := 400.0
+@export var strong_arrow_speed := 560.0
+@export var draw_time := 0.5          ## Hold this long for a strong shot that flies through enemies
+@export var bow_cooldown := 0.28
+@export var bow_root_time := 0.12     ## A quick shot does not slow the run; after this he stands still to aim
+
+@export_group("Block")
+@export var perfect_time := 0.17      ## A hit so soon after the key was pressed is a perfect block
+@export var guard_max := 3            ## Hits he can hold before the guard breaks
+@export var guard_regen := 1.1        ## Seconds until one of them comes back
+@export var stagger_time := 0.9       ## How long an enemy is stunned after a perfect block
+
+@export_group("Shadow Dash")
+@export var dash_speed := 385.0
 @export var dash_time := 0.16
-@export var dash_cooldown := 0.45
+@export var dash_cooldown := 0.385
+
+@export_group("Wall Grip")
+@export var wall_slide_speed := 57.5
+@export var wall_jump_push := 192.5   ## Speed away from the wall
+@export var wall_jump_lock := 0.13    ## The player cannot steer back to the wall at once
 
 @export_group("İksir")
-@export var potion_time := 0.5        ## İçme süresi: bu sırada hareket edemez, vurulursa yarım kalır
+@export var potion_time := 0.425        ## İçme süresi: bu sırada hareket edemez, vurulursa yarım kalır
 
 @export_group("Hasar")
 @export var invuln_time := 2.5      ## Hasar aldıktan sonra dokunulmazlık süresi (saniye)
-@export var hurt_knockback := Vector2(170, -190)
-@export var hurt_lock_time := 0.25
+@export var hurt_knockback := Vector2(160, -170)
+@export var hurt_lock_time := 0.215
 @export var hazard_hop := 215.0      ## Diken hasarında yukarı hafif savrulma (~22 piksel)
 
 var facing := 1
@@ -86,6 +114,32 @@ var _air_dash_available := true
 var _ghost_timer := 0.0
 var _double_available := true   ## Kuzgun Kanadı: havadaki ek zıplama
 var _potion_left := 0.0
+var _wall_coyote := 0.0       ## Wall Grip: he may still jump a moment after letting go
+var _left_wall := 0.0
+var _wall_side := 0.0          ## Wall Grip: -1 wall on the left, 1 on the right, 0 none
+var _steer_lock := 0.0
+var blocking := false
+var guard := 3.0               ## Hits he can still hold
+var _block_time := 0.0         ## Since the key was pressed
+var _block_cd := 0.0
+var _block_hit := 0.0          ## Shows the sparks
+var _grace := 0.0              ## After a blocked hit the same attack does not count again
+var _guard_rest := 0.0
+var _input_rest := 0.0         ## After a menu or a talk the click that closed it is not a stroke
+var _lock: Node2D = null       ## What the bow aims at by itself
+var _by_hand := false          ## No target wanted: straight, up or diagonally
+var aiming := false            ## Holding the bow drawn (interactable.gd ignores "up" meanwhile)
+var _aim_time := 0.0
+var _bow_cd := 0.0
+var _shot_left := 0.0          ## The pose after the shot
+var _aim_dir := Vector2.RIGHT
+var _overlay := false          ## Aim line or shields are on the screen
+var _guard_shown := 0.0        ## The shields over his head stay a little longer
+var riding := false            ## On Ember (ride.gd): she runs by herself
+var _ride_speed := 0.0
+var _horse: AnimatedSprite2D
+var _ride_act_left := 0.0      ## A stroke or a shot from the saddle is still to be seen
+var _flame := 0.0              ## Seconds left of the carried flame (lamp.gd)
 
 @onready var _visual: Node2D = $Visual
 @onready var _body: Node2D = $Visual/Body
@@ -99,19 +153,28 @@ func _ready() -> void:
 	collision_mask = LAYER_WORLD
 	_build_attack_area()
 	_build_hurtbox()
-	camera.zoom = Vector2(1.35, 1.35)  # karaktere daha yakın kamera
+	camera.zoom = Vector2.ONE  # pixel art tam katlarla büyüsün, oda daha geniş görünsün
 	# Şövalyenin etrafındaki yumuşak ışık (karanlık odalarda yolu aydınlatır)
 	var glow := Art.make_light(Color(1.0, 0.93, 0.82), 170.0, 0.55)  # zırh detayı kaybolmasın diye yumuşak
 	glow.position = Vector2(0, -6)
 	add_child(glow)
-	var visor := Art.make_light(Color(0.6, 0.95, 1.0), 26.0, 0.8)
-	visor.position = Vector2(3, -20)
-	_visual.add_child(visor)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_UNPAUSED:
+		_input_rest = 0.06
 
 
 func _physics_process(delta: float) -> void:
 	if _dead:
 		return
+	_input_rest -= delta
+
+	if _flame > 0.0:
+		_flame -= delta
+		queue_redraw()
+		if _flame <= 0.0:
+			_flame_out()
 
 	# Fizik değerlerini her karede hesapla: Inspector'dan canlı ayar yapılabilsin.
 	_gravity = 2.0 * jump_height / (time_to_peak * time_to_peak)
@@ -123,9 +186,14 @@ func _physics_process(delta: float) -> void:
 		_spawn_glint()
 	_hurt_lock = maxf(_hurt_lock - delta, 0.0)
 	_attack_cd -= delta
+	_bow_cd -= delta
+	_shot_left -= delta
+	if riding:
+		_ride_physics(delta)
+		return
 
 	var on_floor := is_on_floor()
-	var can_control := input_enabled and _hurt_lock <= 0.0 and _potion_left <= 0.0
+	var can_control := input_enabled and _hurt_lock <= 0.0 and _potion_left <= 0.0 and _input_rest <= 0.0
 	_update_potion(delta, on_floor, can_control)
 	if _potion_left > 0.0:
 		can_control = false
@@ -146,6 +214,7 @@ func _physics_process(delta: float) -> void:
 			facing = 1 if dir_in > 0.0 else -1
 		_squash(Vector2(1.35, 0.75))
 		Sound.play("dash")
+		aiming = false
 	if _dash_left > 0.0:
 		_dash_left -= delta
 		velocity = Vector2(facing * dash_speed, 0.0)
@@ -169,6 +238,20 @@ func _physics_process(delta: float) -> void:
 	# --- Yatay hareket ---
 	# signf: çubuk hafif itilse de klavyedeki gibi tam hız (zıplama mesafeleri hep aynı kalsın)
 	var dir := signf(Input.get_axis("move_left", "move_right")) if can_control else 0.0
+	_update_bow(delta, can_control, dir)
+	if dir != 0.0 and aiming and not InputSetup.mouse_aim() and _lock == null:
+		facing = 1 if dir > 0.0 else -1
+	if aiming and on_floor and _aim_time > bow_root_time:
+		dir = 0.0
+	_update_block(delta, can_control, on_floor)
+	if blocking:
+		if dir != 0.0:
+			facing = 1 if dir > 0.0 else -1
+		dir = 0.0
+	_steer_lock = maxf(_steer_lock - delta, 0.0)
+	_wall_side = _find_wall(dir)
+	if _steer_lock > 0.0:
+		dir = signf(velocity.x)
 	var accel: float
 	if _hurt_lock > 0.0:
 		accel = 300.0  # geri itilme biraz sürsün
@@ -183,6 +266,20 @@ func _physics_process(delta: float) -> void:
 	# --- Yerçekimi ---
 	var g := _gravity * (fall_gravity_mult if velocity.y > 0.0 else 1.0)
 	velocity.y = minf(velocity.y + g * delta, max_fall_speed)
+	if _wall_side != 0.0:
+		velocity.y = minf(velocity.y, wall_slide_speed)
+		_air_dash_available = true
+		_double_available = true
+		facing = -int(_wall_side)
+		_left_wall = _wall_side
+		_wall_coyote = coyote_time
+		if can_control and _buffer_timer > 0.0:
+			_wall_jump()
+	elif _wall_coyote > 0.0:  # he may press away from the wall a moment before he jumps
+		_wall_coyote -= delta
+		if can_control and _buffer_timer > 0.0 and not on_floor:
+			_wall_side = _left_wall
+			_wall_jump()
 
 	# --- Zıplama ---
 	# Yerdeyken (ya da kenardan yeni çıkmışken) normal zıplama.
@@ -247,21 +344,444 @@ func _physics_process(delta: float) -> void:
 	_update_visual(delta)
 
 
+# ------------------------------------------------------------------ Riding (Ember) and carrying the flame
+
+func start_riding(speed: float) -> void:
+	riding = true
+	_ride_speed = speed
+	facing = 1
+	_figure.pose = "ride"
+	_horse = AnimatedSprite2D.new()
+	_horse.sprite_frames = load("res://resources/anim/nightmare.tres")
+	_horse.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_horse.centered = false
+	_horse.offset = Vector2(-76, -95)
+	_visual.add_child(_horse)
+	_visual.move_child(_horse, 0)  # behind him: his leg hangs down on this side of her
+	_horse.play("gallop")
+	_sit_on_horse()
+
+
+func stop_riding() -> void:
+	if not riding:
+		return
+	riding = false
+	z_index = 0
+	_figure.pose = ""
+	_figure.position = Vector2.ZERO
+	_horse.queue_free()
+
+
+## He sits in the saddle and moves with her back. While he strikes or shoots only the arms change.
+func _sit_on_horse() -> void:
+	_figure.position = Vector2(9, -16 + [0, 0, -1, 1][_horse.frame % 4])
+	if _ride_act_left <= 0.0:
+		_figure.pose = "ride" if is_on_floor() else "ride_air"
+
+
+## The horse runs by herself. The player jumps (hold for a longer jump) and strikes.
+func _ride_physics(delta: float) -> void:
+	var on_floor := is_on_floor()
+	facing = 1
+	_coyote_timer = coyote_time if on_floor else _coyote_timer - delta
+	_buffer_timer = jump_buffer_time if input_enabled and Input.is_action_just_pressed("jump") else _buffer_timer - delta
+	velocity.x = move_toward(velocity.x, _ride_speed, 1000.0 * delta)
+	velocity.y = minf(velocity.y + _gravity * (fall_gravity_mult if velocity.y > 0.0 else 1.0) * delta, max_fall_speed)
+	if _buffer_timer > 0.0 and _coyote_timer > 0.0:
+		velocity.y = _jump_velocity
+		_buffer_timer = 0.0
+		_coyote_timer = 0.0
+		_dust(8, 80.0)
+		Sound.play("jump")
+	if Input.is_action_just_released("jump") and velocity.y < 0.0:
+		velocity.y *= jump_cut_mult
+	if input_enabled and Input.is_action_just_pressed("attack") and _attack_cd <= 0.0:
+		_start_slash()
+		_ride_act("ride_attack", 0.21)
+	if input_enabled and Input.is_action_just_pressed("bow") and _bow_cd <= 0.0 and Game.has_arrows():
+		_aim_dir = _bow_direction(1.0)
+		_shoot(false)
+		_ride_act("ride_shoot", 0.22)
+	if _slash_left > 0.0:
+		_slash_left -= delta
+		_check_slash_hits()
+		_slash_shape.disabled = _slash_left <= 0.0
+	move_and_slide()
+	if _hurtbox.get_overlapping_areas().any(func(a: Area2D) -> bool: return a.is_in_group("hazard")) \
+			or _hurtbox.get_overlapping_bodies().any(func(b: Node2D) -> bool: return b is Enemy and b.is_alive()):
+		ride_hit()
+	_update_visual(delta)
+	_horse.speed_scale = 1.0 if on_floor else 0.25
+	_ride_act_left -= delta
+	z_index = -3 if riding and position.y > 20 * 16 else 0  # in a pit she is behind the edge, not in front of it
+	_sit_on_horse()
+	_visual.rotation = lerpf(_visual.rotation, 0.0 if on_floor else clampf(velocity.y / 900.0, -0.25, 0.25), 0.2)
+
+
+func _ride_act(anim: String, seconds: float) -> void:
+	_figure.pose = ""       # the same stroke again starts from its first picture
+	_figure.play_again(anim)
+	_figure.pose = anim
+	_ride_act_left = seconds
+
+
+## A hit on the ride costs a heart but never throws the player off the horse.
+func ride_hit() -> void:
+	if safe or _invuln > 0.0 or _dead:
+		return
+	_hurt(1)
+
+
+# ------------------------------------------------------------------ Bow
+
+## Hold the key to draw the bow, let go to shoot. A short press is a quick shot, a long one a strong shot.
+func _update_bow(delta: float, can_control: bool, dir: float) -> void:
+	if not aiming:
+		if can_control and _bow_cd <= 0.0 and Input.is_action_just_pressed("bow"):
+			if Game.has_arrows():
+				aiming = true
+				_aim_time = 0.0
+				_by_hand = false
+				_lock = null if _free_aim() else _best_target(Vector2.UP if Input.is_action_pressed("move_up") else Vector2(facing, 0))
+				Sound.play("bow_draw")
+			else:
+				get_tree().call_group("hud", "show_toast", "No arrows. Every hit with the sword brings one back.", 1.8)
+		return
+	if not can_control:
+		aiming = false  # hurt or in a conversation: the arrow stays in the quiver
+		return
+	if not _free_aim():
+		_choose_target()
+	var before := _aim_time
+	_aim_time += delta
+	_aim_dir = _bow_direction(dir)
+	if before < _full_draw() and _aim_time >= _full_draw():
+		_spawn_glint(Vector2(facing * 2, -14) + _aim_dir * 16.0)
+		Sound.play("menu")
+	if not Input.is_action_pressed("bow"):
+		aiming = false
+		_shoot(_aim_time >= _full_draw())
+
+
+## With the mouse: exactly where it points. With the keys: straight ahead, up, or diagonally up when up and a side
+## are held together. With a controller the right stick aims, too.
+func _bow_direction(dir: float) -> Vector2:
+	if _lock and not riding:
+		var line := _target_point(_lock) - (global_position + BOW_HAND)
+		if absf(line.x) > 3.0:
+			facing = 1 if line.x > 0.0 else -1
+		if _aim_time < _full_draw():  # a quick arrow sinks a little on its way
+			var t := line.length() / arrow_speed
+			line.y -= 0.5 * ArrowScript.GRAVITY * t * t
+		return line.normalized()
+	if InputSetup.mouse_aim():
+		var mouse := get_global_mouse_position() if InputSetup.test_mouse == Vector2.INF else InputSetup.test_mouse
+		var to_mouse := mouse - (global_position + BOW_HAND)
+		if to_mouse.length() > 6.0:
+			if absf(to_mouse.x) > 3.0:
+				facing = 1 if to_mouse.x > 0.0 else -1
+			var angle := clampf(atan2(-to_mouse.y, absf(to_mouse.x)), deg_to_rad(-75.0), PI * 0.5)
+			return Vector2(cos(angle) * facing, -sin(angle))
+	var stick := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
+	if InputSetup.using_pad and stick.length() > 0.5:
+		if absf(stick.x) > 0.2:
+			facing = 1 if stick.x > 0.0 else -1
+		return stick.normalized()
+	if Input.is_action_pressed("move_up"):
+		return Vector2(facing, -1).normalized() if dir != 0.0 else Vector2.UP
+	return Vector2(facing, 0)
+
+
+## Edda has shown him how to draw faster.
+func _full_draw() -> float:
+	return draw_time * (0.6 if Game.flags.has("freed:archer") else 1.0)
+
+
+## The mouse or the right stick aims, not the bow itself.
+func _free_aim() -> bool:
+	if InputSetup.mouse_aim():
+		return true
+	return InputSetup.using_pad and Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)).length() > 0.5
+
+
+func _target_point(target: Node2D) -> Vector2:
+	return target.arrow_area().get_center() if target.has_method("arrow_area") else target.global_position
+
+
+## Everything on the screen an arrow could hit: enemies, and bells, ropes and the like that still wait for one.
+func _targets() -> Array[Node2D]:
+	var found: Array[Node2D] = []
+	var hand := global_position + BOW_HAND
+	for node in get_tree().get_nodes_in_group("enemy") + get_tree().get_nodes_in_group("arrow_target"):
+		if node.is_queued_for_deletion() or (node is Enemy and not node.is_alive()) or (node.has_method("wants_arrow") and not node.wants_arrow()):
+			continue
+		var at := _target_point(node)
+		if absf(at.x - hand.x) > 300.0 or absf(at.y - hand.y) > 175.0:
+			continue
+		var wall := get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(hand, at, LAYER_WORLD))
+		if wall.is_empty() or wall["collider"] == node:
+			found.append(node)
+	return found
+
+
+## The nearest target that lies about in the wanted direction.
+func _best_target(wanted: Vector2) -> Node2D:
+	var best: Node2D = null
+	var best_cost := INF
+	for target in _targets():
+		var line := _target_point(target) - (global_position + BOW_HAND)
+		var turn := absf(line.angle_to(wanted))
+		var cost := line.length() + turn * 90.0
+		if turn < deg_to_rad(50.0 if wanted == Vector2.UP else 82.0) and cost < best_cost:
+			best = target
+			best_cost = cost
+	return best
+
+
+## While the bow is drawn, a tap on an arrow key jumps to the next target on that side.
+func _choose_target() -> void:
+	if _lock and (not is_instance_valid(_lock) or not _lock in _targets()):
+		_lock = null
+	if _lock == null and not _by_hand:
+		_lock = _best_target(Vector2(facing, 0))
+	for key: Array in [["move_left", Vector2.LEFT], ["move_right", Vector2.RIGHT], ["move_up", Vector2.UP], ["move_down", Vector2.DOWN]]:
+		if not Input.is_action_just_pressed(key[0]) or _aim_time <= 0.0:
+			continue
+		var from := _target_point(_lock) if _lock else global_position + BOW_HAND
+		var next: Node2D = null
+		for target in _targets():
+			var line := _target_point(target) - from
+			if target != _lock and line.normalized().dot(key[1]) > 0.35 \
+					and (next == null or line.length() < (_target_point(next) - from).length()):
+				next = target
+		if next:
+			_lock = next
+			_by_hand = false
+		elif key[1].x != 0.0 and signf(key[1].x) != facing:
+			facing = int(key[1].x)
+			_by_hand = false
+			_lock = _best_target(key[1])
+		elif key[1] == Vector2.UP:  # nothing up there: he aims by hand
+			_lock = null
+			_by_hand = true
+
+
+func _shoot(strong: bool) -> void:
+	_bow_cd = bow_cooldown
+	_shot_left = 0.16
+	Game.use_arrow()
+	var arrow: Node2D = ArrowScript.new()
+	arrow.velocity = _aim_dir * (strong_arrow_speed if strong else arrow_speed)
+	if riding:
+		arrow.velocity.x += _ride_speed
+	arrow.damage = 2 if strong else 1
+	arrow.pierce = strong
+	arrow.burning = has_flame()
+	arrow.free_shot = Game.endless_arrows
+	var free_aim := _free_aim() or _lock != null
+	arrow.lift = 5.0 if _aim_dir.y == 0.0 and not riding and not free_aim else 0.0
+	arrow.position = position + (BOW_HAND if free_aim else Vector2(facing * 2, -9 if _aim_dir.y == 0.0 else -16)) + _aim_dir * 14.0 - (Vector2(0, 26) if riding else Vector2.ZERO)
+	get_parent().add_child(arrow)
+	Sound.play("bow_shot")
+	shot.emit(strong)
+
+
+# ------------------------------------------------------------------ Block
+
+## Hold the key: hits from the front land on the sword. Pressed at the last moment it is a perfect block:
+## it costs nothing, stuns the enemy and gives an arrow back.
+func _update_block(delta: float, can_control: bool, on_floor: bool) -> void:
+	_block_cd -= delta
+	_block_hit -= delta
+	_guard_shown -= delta
+	_grace = maxf(_grace - delta, 0.0)
+	var hold := can_control and on_floor and not aiming and _slash_left <= 0.0 and Input.is_action_pressed("block")
+	if not hold:
+		_stop_block()
+	elif not blocking and _block_cd <= 0.0 and _attack_cd <= 0.05:
+		blocking = true
+		_block_time = 0.0
+		Sound.play("guard")
+	if blocking:
+		_block_time += delta
+	_guard_rest -= delta
+	if not blocking and _guard_rest <= 0.0 and guard < guard_max:
+		guard = minf(guard + delta / guard_regen, guard_max)
+		queue_redraw()
+
+
+func _stop_block() -> void:
+	if blocking:
+		blocking = false
+		_block_cd = 0.22  # tapping the key all the time is not a perfect block
+
+
+## Does the sword cover this side? Things that come straight from above are not covered.
+func _guards(from: Vector2) -> bool:
+	if not blocking:
+		return false
+	var d := from - global_position
+	return signf(d.x) == facing or absf(d.x) < 6.0 if d.y > -34.0 or absf(d.x) > 20.0 else false
+
+
+func _hold_hit(from: Vector2) -> void:
+	var perfect := _block_time <= perfect_time * (1.6 if Game.easy() else 1.0)
+	_grace = 0.4
+	_block_hit = 0.14
+	_guard_rest = 1.0
+	_guard_shown = 1.5
+	if perfect:
+		velocity.x = -facing * 40.0
+		Game.add_arrows(1)
+		Sound.play("parry")
+		_spawn_glint(Vector2(facing * 15, -14))
+		_hitstop(0.09)
+		_stun_enemy(from)
+	else:
+		velocity.x = -facing * 130.0
+		guard -= 1.0
+		Sound.play("block")
+		_hitstop(0.04)
+		if guard < 0.0:  # too many hits: the guard breaks, but it costs no heart
+			guard = 0.0
+			_stop_block()
+			_block_cd = 1.0
+			_hurt_lock = 0.45
+			velocity = Vector2(-facing * 190.0, -90.0)
+			Sound.play("slam")
+	blocked.emit(perfect)
+	queue_redraw()
+
+
+func _stun_enemy(from: Vector2) -> void:
+	var nearest: Enemy = null
+	for node in get_tree().get_nodes_in_group("enemy"):
+		var enemy := node as Enemy
+		if enemy and enemy.is_alive() and enemy.global_position.distance_to(from) < 60.0 \
+				and (nearest == null or enemy.global_position.distance_to(from) < nearest.global_position.distance_to(from)):
+			nearest = enemy
+	if nearest:
+		nearest.stun(stagger_time, facing)
+
+
+## Small shields over the head: the hits he can still hold.
+func _draw_guard() -> void:
+	for i in guard_max:
+		var at := Vector2((i - (guard_max - 1) * 0.5) * 9.0, -46)
+		var full := guard >= i + 1.0
+		var color := Color(0.86, 0.78, 0.6) if full else Color(0.3, 0.26, 0.3, 0.8)
+		draw_rect(Rect2(at + Vector2(-4, -4), Vector2(8, 6)), UiStyle.INK)
+		draw_rect(Rect2(at + Vector2(-3, 1), Vector2(6, 3)), UiStyle.INK)
+		draw_rect(Rect2(at + Vector2(-3, -3), Vector2(6, 4)), color)
+		draw_rect(Rect2(at + Vector2(-2, 1), Vector2(4, 1)), color)
+		draw_rect(Rect2(at + Vector2(-1, 2), Vector2(2, 1)), color)
+
+
+## Four corners around the target.
+func _draw_lock(at: Vector2) -> void:
+	var size := 12.0 + 1.5 * sin(Time.get_ticks_msec() / 90.0)
+	at = at.round()
+	for x: float in [-1.0, 1.0]:
+		for y: float in [-1.0, 1.0]:
+			var corner := (at + Vector2(x, y) * size).round()
+			for part: Array in [[UiStyle.INK, 1.0], [UiStyle.LAMP, 0.0]]:
+				var g: float = part[1]
+				draw_rect(Rect2(minf(corner.x, corner.x - x * 5.0) - g, corner.y - g, 5.0 + g * 2.0, 2.0 + g * 2.0), part[0])
+				draw_rect(Rect2(corner.x - g, minf(corner.y, corner.y - y * 5.0) - g, 2.0 + g * 2.0, 5.0 + g * 2.0), part[0])
+
+
+## Dotted line where the arrow will fly. The strong shot flies straight and further.
+func _draw_aim() -> void:
+	var strong := _aim_time >= _full_draw()
+	var speed := strong_arrow_speed if strong else arrow_speed
+	var at := (BOW_HAND if _free_aim() or _lock else Vector2(facing * 2, -14 if _aim_dir.y == 0.0 else -16)) + _aim_dir * 22.0
+	var fly := _aim_dir * speed
+	for i in 13:
+		for step in 2:
+			at += fly * 0.022
+			if not strong:
+				fly.y += ArrowScript.GRAVITY * 0.022
+		draw_rect(Rect2((at - Vector2.ONE).round() - Vector2.ONE, Vector2(4, 4)), Color(UiStyle.INK, 0.7 * (1.0 - i / 13.0)))
+		draw_rect(Rect2((at - Vector2.ONE).round(), Vector2(2, 2)), Color(UiStyle.LAMP if strong else UiStyle.PARCHMENT, 0.75 * (1.0 - i / 13.0)))
+
+
+func carry_flame() -> void:
+	_flame = FLAME_TIME
+	queue_redraw()
+
+
+func has_flame() -> bool:
+	return _flame > 0.0
+
+
+func drop_flame() -> void:
+	_flame = 0.0
+	queue_redraw()
+
+
+func _flame_out() -> void:
+	drop_flame()
+	Sound.play("vanish")
+	get_tree().call_group("hud", "show_toast", "The flame went out.", 1.8)
+
+
+## The carried flame floats over the head and gets smaller as its time runs out.
+func _draw() -> void:
+	if aiming:
+		_draw_aim()
+		if _lock and is_instance_valid(_lock):
+			_draw_lock(to_local(_target_point(_lock)))
+	if blocking or _guard_shown > 0.0 or guard < guard_max:
+		_draw_guard()
+	if _flame > 0.0:
+		Brazier.draw_flame(self, Vector2(facing * 9, -30), 0.45 + 0.55 * _flame / FLAME_TIME, _flame * 1.7)
+
+
+## Wall Grip (Ember's gift): which wall is the player holding? Only while falling and pressing towards it.
+func _find_wall(dir: float) -> float:
+	if not Game.has_ability("wall_grip") or is_on_floor() or dir == 0.0 or velocity.y < 0.0 or _steer_lock > 0.0:
+		return 0.0
+	return dir if is_on_wall() and signf(get_wall_normal().x) == -dir else 0.0
+
+
+func _wall_jump() -> void:
+	velocity = Vector2(-_wall_side * wall_jump_push, _jump_velocity * 0.94)
+	facing = -int(_wall_side)
+	_steer_lock = wall_jump_lock
+	_wall_coyote = 0.0
+	_wall_side = 0.0
+	_buffer_timer = 0.0
+	_jump_available = false
+	_squash(Vector2(0.8, 1.2))
+	_dust(6, 60.0)
+	Sound.play("jump")
+	jumped.emit()
+
+
 ## Duruşu günceller: öne eğilme, koşu tozu, dokunulmazlık titreşimi.
 func _update_visual(delta: float) -> void:
 	var on_floor := is_on_floor()
 	var running := on_floor and absf(velocity.x) > 10.0
 	var speed_k := velocity.x / run_speed * facing
 	_visual.scale.x = facing
-	var lean := clampf(speed_k, -1.0, 1.5) * (0.07 if on_floor else 0.04)
-	if _hurt_lock > 0.0:
-		lean = -0.22  # darbe alınca geriye savrulur
-	_body.rotation = lerpf(_body.rotation, lean, 1.0 - exp(-14.0 * delta))
+	_figure.hurt = _hurt_lock > 0.0
+	_figure.dashing = _dash_left > 0.0
+	_figure.on_wall = _wall_side != 0.0
+	_figure.aim = Figure.aim_pose(_aim_dir)
+	_figure.block = 0 if not blocking else (2 if _block_hit > 0.0 else 1)
+	var overlay := aiming or blocking or guard < guard_max or _guard_shown > 0.0
+	if overlay or _overlay:  # once more after the last frame, so nothing stays on the screen
+		queue_redraw()
+	_overlay = overlay
+	_figure.bow = 1 if aiming else (2 if _shot_left > 0.0 else 0)
 	_figure.walking = running
 	_figure.sway = speed_k
 	_figure.airborne = not on_floor
 	_figure.vertical = clampf(velocity.y / 300.0, -1.0, 1.0)
 
+	# The camera looks a little ahead in the running direction
+	if input_enabled:
+		camera.position.x = lerpf(camera.position.x, (RIDE_LOOK_AHEAD if riding else facing * LOOK_AHEAD), 1.0 - exp(-3.5 * delta))
 	_step_timer -= delta
 	if running and absf(velocity.x) > run_speed * 0.8 and _step_timer <= 0.0:
 		_step_timer = 0.26
@@ -305,6 +825,9 @@ func _build_hurtbox() -> void:
 
 
 func _start_slash() -> void:
+	aiming = false
+	_stop_block()
+	_shot_left = 0.0
 	_attack_cd = attack_cooldown
 	_slash_left = attack_active_time
 	_slash_hits.clear()
@@ -318,15 +841,24 @@ func _start_slash() -> void:
 	var reach := Game.sword_reach()
 	var shape := _slash_shape.shape as RectangleShape2D
 	if _slash_dir.y == 0.0:
-		shape.size = Vector2(28 * reach, 22)
-		_slash_shape.position = Vector2(facing * (5 + 14 * reach), -1)
+		shape.size = Vector2(40 * reach, 30)  # animasyondaki kılıç izi kadar
+		_slash_shape.position = Vector2(facing * (4 + 20 * reach), -5)
+		if riding:  # from the saddle down to the road
+			shape.size = Vector2(56 * reach, 62)
+			_slash_shape.position = Vector2(12 + 28 * reach, -22)
 	else:
 		shape.size = Vector2(24, 26 * reach)
 		_slash_shape.position = Vector2(0, _slash_dir.y * (11 + 13 * reach))
 	_slash_shape.disabled = false
-	_spawn_slash_fx(reach)
+	if _slash_dir.y != 0.0 or reach > 1.0 or riding:
+		_spawn_slash_fx(reach)  # yan vuruşun izi zaten animasyonda; uzun kılıç ek iz bırakır
 	_figure.swing(0 if _slash_dir.y == 0.0 else (1 if _slash_dir.y < 0.0 else 2))  # hep aynı yönde
 	Sound.play("slash")
+	if _slash_dir.y == 0.0 and Game.oathfire_ready():
+		var wave: Area2D = OathfireScript.new()
+		wave.direction = facing
+		wave.position = position + Vector2(facing * 22, -5)
+		get_parent().add_child(wave)
 	attacked.emit(_slash_dir)
 
 
@@ -336,6 +868,8 @@ func _check_slash_hits() -> void:
 		if body.has_method("take_hit") and not _slash_hits.has(id):
 			_slash_hits[id] = true
 			body.call("take_hit", Game.sword_damage(), _slash_dir)
+			if body is Enemy:
+				Game.add_arrows(1)  # sword and bow feed each other
 			_on_slash_connected(true)
 	for area in _slash.get_overlapping_areas():
 		if area.is_in_group("projectile"):
@@ -351,20 +885,20 @@ func _on_slash_connected(hit_something_alive: bool) -> void:
 		velocity.y = pogo_velocity  # dikenin / düşmanın üstünden sek
 		_air_dash_available = true
 		_double_available = true
-	elif _slash_dir.y == 0.0:
+	elif _slash_dir.y == 0.0 and not riding:  # a horse does not stop because of a sword
 		velocity.x = -facing * recoil_speed
 	if hit_something_alive:
-		_hitstop(0.05)
+		_hitstop(0.04)
 		Sound.play("hit")
 
 
 func _spawn_slash_fx(reach: float) -> void:
 	var fx := Node2D.new()
-	fx.position = Vector2(0, -1)
+	fx.position = Vector2(14, -34) if riding else Vector2(0, -6)
 	add_child(fx)
 	var ang := _slash_dir.angle()
-	var outer := 26.0 * reach
-	var inner := 18.0 * reach
+	var outer := 34.0 * reach
+	var inner := 24.0 * reach
 	var dir := _slash_dir
 	fx.draw.connect(func() -> void:
 		# Üç katmanlı hilal: dış parıltı, ana iz, parlak çekirdek
@@ -401,9 +935,13 @@ func _hitstop(duration: float) -> void:
 
 # ------------------------------------------------------------------ Hasar ve ölüm
 
-func take_damage(amount: int, from: Vector2) -> void:
-	if safe or _invuln > 0.0 or _dead or not is_physics_processing():
+## can_block: false for things a sword cannot stop (lightning, fire, falling weights).
+func take_damage(amount: int, from: Vector2, can_block := true) -> void:
+	if safe or _invuln > 0.0 or _grace > 0.0 or _dead or not is_physics_processing():
 		return  # oda geçişi sırasında (ekran kararıkken) hasar alınmaz
+	if can_block and _guards(from):
+		_hold_hit(from)
+		return
 	_hurt_lock = hurt_lock_time
 	var away := signf(global_position.x - from.x)
 	if away == 0.0:
@@ -415,10 +953,12 @@ func take_damage(amount: int, from: Vector2) -> void:
 ## Hasarın ortak kısmı: can, dokunulmazlık, kırmızı parlama, ölüm.
 func _hurt(amount: int) -> void:
 	Game.set_hp(Game.hp - amount)
-	_invuln = invuln_time
+	_invuln = invuln_time * (1.4 if Game.easy() else 1.0)
+	if _flame > 0.0:
+		_flame_out()
 	_potion_left = 0.0  # iksir yarım kaldı (harcanmaz)
 	_glint_pending = true
-	_hitstop(0.08)
+	_hitstop(0.07)
 	Sound.play("hurt")
 	_figure.modulate = Color(1, 0.35, 0.35)
 	create_tween().tween_property(_figure, "modulate", Color.WHITE, 0.3)
@@ -439,6 +979,7 @@ func hit_hazard() -> void:
 
 func _die() -> void:
 	_dead = true
+	_figure.dead = true
 	Sound.play("death")
 	velocity = Vector2.ZERO
 	_glint_pending = false
@@ -446,14 +987,21 @@ func _die() -> void:
 	_slash_left = 0.0
 	_slash_shape.set_deferred("disabled", true)
 	var t := create_tween()
-	t.tween_property(_body, "modulate", Color(1, 0.2, 0.2), 0.1)
-	t.tween_property(_body, "modulate:a", 0.0, 0.6)
+	t.tween_property(_body, "modulate", Color(1, 0.45, 0.45), 0.1)
+	t.tween_interval(0.55)  # düşme animasyonu
+	t.tween_property(_body, "modulate:a", 0.0, 0.3)
 	t.tween_callback(died.emit)
 
 
 ## Ölümden sonra dünya tarafından çağrılır.
 func revive() -> void:
+	drop_flame()
+	aiming = false
+	blocking = false
+	guard = guard_max
+	Game.refill_arrows()
 	_dead = false
+	_figure.dead = false
 	_invuln = 0.0
 	_hurt_lock = 0.0
 	velocity = Vector2.ZERO
@@ -467,8 +1015,11 @@ func is_dead() -> bool:
 ## Oda değişince yeni yere yerleştirir. side: girilen kapının odadaki kenarı.
 func place_at(pos: Vector2, side: String) -> void:
 	global_position = pos
+	reset_physics_interpolation()  # no gliding across the screen after a teleport
+	camera.position = Vector2(LOOK_AHEAD * (-1 if side == "right" else 1), 0)
 	_dash_left = 0.0
 	_potion_left = 0.0
+	aiming = false
 	_attack_buffer = 0.0
 	_buffer_timer = 0.0
 	_slash_left = 0.0
@@ -516,14 +1067,15 @@ func _dust(amount: int, speed: float) -> void:
 	# Dünyaya ekle (oyuncuyla birlikte hareket etmesin)
 	get_parent().add_child(p)
 	p.global_position = global_position + Vector2(0, 11)
+	p.reset_physics_interpolation()
 	p.emitting = true
 	p.finished.connect(p.queue_free)
 
 
 ## Dokunulmazlık bitince gövdeden açılan ince, kısa bir ışık halkası.
-func _spawn_glint() -> void:
+func _spawn_glint(at := Vector2(0, -12)) -> void:
 	var fx := Node2D.new()
-	fx.position = Vector2(0, -1)
+	fx.position = at
 	add_child(fx)
 	fx.draw.connect(func() -> void:
 		fx.draw_arc(Vector2.ZERO, 13.0, 0.0, TAU, 32, Color(0.75, 0.93, 1.0, 0.55), 1.2, true)
@@ -547,9 +1099,9 @@ func _update_potion(delta: float, on_floor: bool, can_control: bool) -> void:
 	if not can_control or not Input.is_action_just_pressed("potion"):
 		return
 	if Game.potions <= 0:
-		get_tree().call_group("hud", "show_toast", "Hiç iksirin yok. Lenny'den alabilirsin.", 1.8)
+		get_tree().call_group("hud", "show_toast", "No tonic left. Lenny brews more.", 1.8)
 	elif Game.hp >= Game.max_hp:
-		get_tree().call_group("hud", "show_toast", "Canın zaten dolu.", 1.5)
+		get_tree().call_group("hud", "show_toast", "You are not hurt.", 1.5)
 	elif on_floor:
 		_potion_left = potion_time
 		_squash(Vector2(1.08, 0.92))
@@ -602,8 +1154,8 @@ func _spawn_wings() -> void:
 ## Atılırken arkada kalan solgun gölge kopyası.
 func _spawn_ghost() -> void:
 	var ghost := Figure.new()
-	ghost.kind = Figure.Kind.KNIGHT
-	ghost.sway = 1.0
+	ghost.kind = Figure.Kind.HERO
+	ghost.dashing = true
 	ghost.global_position = _visual.global_position
 	ghost.scale = Vector2(facing, 1)
 	ghost.modulate = Color(0.55, 0.8, 1.0, 0.55)

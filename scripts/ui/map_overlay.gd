@@ -8,8 +8,7 @@ signal closed
 const TILE := 16
 const AREA := Rect2(20, 40, 600, 278)  ## Haritanın çizildiği alan
 const ZOOM_STEP := 1.45
-const COLOR_GOLD := Color(1.0, 0.85, 0.4)
-const REGIONS := {1: "Kale", 2: "Kristal Derinlikler"}
+const REGIONS := {}  ## Chapter -> name over the map (when there is more than one region)
 
 var world: Node  ## world.gd (aktif oda ve oyuncu için)
 
@@ -117,7 +116,7 @@ func _input(event: InputEvent) -> void:
 func _zoom_key(event: InputEvent, action: String, button: JoyButton) -> bool:
 	if event is InputEventJoypadButton:
 		return event.pressed and event.button_index == button
-	return not event is InputEventJoypadMotion and event.is_action_pressed(action)
+	return event is InputEventKey and event.is_action_pressed(action)
 
 
 func _wheel(event: InputEvent, button: int) -> bool:
@@ -163,66 +162,89 @@ func _process(delta: float) -> void:
 
 # ------------------------------------------------------------------ Çizim
 
+const PAPER := preload("res://assets/ui/parchment.png")
+const FACE := preload("res://assets/ui/aren_head.png")
+const INK := Color(0.23, 0.14, 0.11)
+const FADED_INK := Color(0.42, 0.3, 0.22)
+const RED_INK := Color(0.55, 0.14, 0.12)
+## Watercolour of a room, by its style
+const TINTS := {
+	"hall": Color(0.66, 0.5, 0.36), "dungeon": Color(0.5, 0.42, 0.4), "mine": Color(0.42, 0.56, 0.68), "outdoor": Color(0.52, 0.46, 0.58), "forest": Color(0.5, 0.58, 0.34), "cave": Color(0.5, 0.45, 0.48),
+	"crystal": Color(0.5, 0.65, 0.7), "storm": Color(0.62, 0.36, 0.36), "town": Color(0.8, 0.58, 0.34),
+	"church": Color(0.58, 0.48, 0.62), "home": Color(0.84, 0.62, 0.42),
+}
+const BOSS_ROOMS := {"warden_hall": "warden", "raven_aerie": "raven", "throne": "morvath", "chapel": "bram", "beacon": "beacon"}
+
+
 func _draw_map() -> void:
 	var c := _canvas
 	var font := ThemeDB.fallback_font
-	c.draw_rect(Rect2(0, 0, 640, 360), Color(0.02, 0.02, 0.035, 0.95))
-	for id: String in RoomDB.ROOMS:
+	c.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	c.draw_texture(PAPER, Vector2.ZERO)
+	var shown: Array = RoomDB.ROOMS.keys().filter(func(id: String) -> bool: return _shown(RoomDB.ROOMS[id]))
+	for id: String in shown:
+		if not Game.visited.has(id):
+			_draw_unknown(c, _room_rect(RoomDB.ROOMS[id]))
+	for id: String in shown:
 		var d: Dictionary = RoomDB.ROOMS[id]
-		if not _shown(d):
-			continue
-		var r := Rect2(_origin + Vector2(d["world"]) * _scale, Vector2(room_size(d)) * _scale)
+		var r := _room_rect(d)
 		if Game.visited.has(id):
 			_draw_visited(c, d, r)
+			if BOSS_ROOMS.has(id) and not Game.bosses.has(BOSS_ROOMS[id]) and r.size.x > 20.0:
+				_icon_skull(c, r.get_center())
 			if d["map"].any(func(row: String) -> bool: return row.contains("K")) and not Game.flags.has("key_piece:" + id):
 				_icon_key(c, r.get_center() + Vector2(0, 3), d.get("chapter", 1))
-		else:
-			_draw_locked(c, r)
-		if d.get("secret", false) and not Game.bosses.has("morvath"):
-			c.draw_arc(r.get_center(), 12.0 + sin(_t * 4.0) * 2.0, 0, TAU, 32, Color(1.0, 0.3, 0.35), 2.0)  # hedef işareti
+		if d.get("secret", false) and not Game.bosses.has("morvath"):  # where to go now
+			c.draw_arc(r.get_center(), 12.0 + sin(_t * 4.0) * 2.0, 0, TAU, 32, RED_INK, 2.0)
 
-	# Bulunduğun oda ve oyuncu
 	for ch: int in REGIONS:
 		if world.chapter_known(ch):
 			var b := _bounds(ch)
 			var at := _origin + Vector2(b.position.x, b.position.y) * _scale
-			c.draw_string(font, at + Vector2(0, -5), REGIONS[ch], HORIZONTAL_ALIGNMENT_CENTER, b.size.x * _scale, 11, Color(COLOR_GOLD, 0.8))
+			if at.y > 66.0:  # not under the title
+				c.draw_string(UiStyle.TITLE_FONT, at + Vector2(0, -5), REGIONS[ch], HORIZONTAL_ALIGNMENT_CENTER, b.size.x * _scale, 20, RED_INK)
 
+	# Where Aren is now
 	if world.room and world.player:
-		var d: Dictionary = RoomDB.ROOMS[world.room.id]
-		var r := Rect2(_origin + Vector2(d["world"]) * _scale, Vector2(room_size(d)) * _scale)
-		c.draw_rect(r.grow(1.0), COLOR_GOLD, false, 1.5)
+		var r := _room_rect(RoomDB.ROOMS[world.room.id])
+		c.draw_rect(r.grow(1.0), RED_INK, false, 2.0)
 		var p: Vector2 = r.position + world.player.global_position / TILE * _scale
-		var blink := 0.6 + 0.4 * sin(_t * 6.0)
-		c.draw_circle(p, 4.0, Color(1, 1, 1, 0.25 * blink))
-		c.draw_circle(p, 2.2, Color(1, 1, 1, blink))
+		p = (p + Vector2(0, sin(_t * 5.0) * 1.5)).round()
+		c.draw_colored_polygon(PackedVector2Array([p, p + Vector2(-4, -6), p + Vector2(4, -6)]), RED_INK)
+		c.draw_circle(p + Vector2(0, -12), 9.0, RED_INK)
+		c.draw_circle(p + Vector2(0, -12), 7.5, Color(0.88, 0.78, 0.6))
+		c.draw_texture_rect_region(FACE, Rect2(p + Vector2(-6, -18), Vector2(12, 12)), Rect2(0, 0, 12, 12))
 
-	# Üst ve alt şerit: yakınlaştırılmış harita yazıların altında kalsın
-	var bar := Color(0.02, 0.02, 0.035)
-	c.draw_rect(Rect2(0, 0, 640, 34), bar)
-	c.draw_rect(Rect2(0, 320, 640, 40), bar)
-	c.draw_string(font, Vector2(0, 24), "HARİTA", HORIZONTAL_ALIGNMENT_CENTER, 640, 16, COLOR_GOLD)
+	# The edge of the paper lies over the map, so a zoomed map does not run under the texts
+	for strip: Rect2 in [Rect2(0, 0, 640, 40), Rect2(0, 318, 640, 42), Rect2(0, 40, 14, 278), Rect2(626, 40, 14, 278)]:
+		c.draw_texture_rect_region(PAPER, strip, strip)
+	c.draw_string(UiStyle.TITLE_FONT, Vector2(0, 36), Lang.t("The Lands"), HORIZONTAL_ALIGNMENT_CENTER, 640, 32, RED_INK)
 
-	# Açıklama
-	var y := 334.0
-	_icon_station(c, Vector2(40, y - 3))
-	c.draw_string(font, Vector2(52, y), "Vagon Durağı", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.8, 0.8, 0.85))
-	_icon_shop(c, Vector2(150, y - 3))
-	c.draw_string(font, Vector2(160, y), "Lenny", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.8, 0.8, 0.85))
-	_icon_lock(c, Vector2(222, y - 3))
-	c.draw_string(font, Vector2(232, y), "Keşfedilmedi", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.8, 0.8, 0.85))
-	_icon_key(c, Vector2(312, y - 3), Game.chapter)
-	c.draw_string(font, Vector2(322, y), "Alınmamış anahtar", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.8, 0.8, 0.85))
-	c.draw_string(font, Vector2(0, 351), InputSetup.fmt(
-			"{buyut}: büyüt    {kucult}: küçült (bütün harita)    Yönler: kaydır    {map} / {geri}: kapat"), HORIZONTAL_ALIGNMENT_CENTER, 640, 9, Color(0.68, 0.68, 0.75))
+	var y := 331.0
+	_icon_station(c, Vector2(133, y - 3))
+	c.draw_string(font, Vector2(143, y), Lang.t("Wagon station"), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, INK)
+	_icon_shop(c, Vector2(233, y - 4))
+	c.draw_string(font, Vector2(242, y), "Lenny", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, INK)
+	c.draw_string(UiStyle.TITLE_FONT, Vector2(291, y + 1), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, FADED_INK)
+	c.draw_string(font, Vector2(302, y), Lang.t("Not walked yet"), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, INK)
+	_icon_skull(c, Vector2(402, y - 4))
+	c.draw_string(font, Vector2(413, y), Lang.t("Something strong"), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, INK)
+	c.draw_string(font, Vector2(0, 345), InputSetup.fmt(
+			"{buyut}: closer    {kucult}: further away    Drag or arrows: move    {map} / {geri}: fold the map"), HORIZONTAL_ALIGNMENT_CENTER, 640, 12, FADED_INK)
+
+
+func _room_rect(d: Dictionary) -> Rect2:
+	return Rect2(_origin + Vector2(d["world"]) * _scale, Vector2(room_size(d)) * _scale)
 
 
 func _draw_visited(c: Control, d: Dictionary, r: Rect2) -> void:
-	c.draw_rect(r, Color(0.1, 0.11, 0.17))
+	var tint: Color = TINTS.get(d.get("style", "hall"), TINTS["hall"])
+	c.draw_rect(r, Color(tint.lightened(0.25), 0.75))
 	var rows: Array = d["map"]
-	var wall := Color(0.45, 0.5, 0.64)
+	var wall := tint.darkened(0.45)
 	var station := Vector2(-1, -1)
 	var shop := Vector2(-1, -1)
+	var doors: Array[Rect2] = []
 	for y in rows.size():
 		var row: String = rows[y]
 		var x := 0
@@ -235,57 +257,71 @@ func _draw_visited(c: Control, d: Dictionary, r: Rect2) -> void:
 				c.draw_rect(Rect2(r.position + Vector2(start, y) * _scale, Vector2(x - start, 1) * _scale), wall)
 				continue
 			if ch == "^":
-				c.draw_rect(Rect2(r.position + Vector2(x, y) * _scale, Vector2(_scale, _scale)), Color(0.8, 0.3, 0.35))
+				c.draw_rect(Rect2(r.position + Vector2(x, y) * _scale, Vector2(_scale, _scale)), RED_INK)
 			elif ch == "-":
-				c.draw_rect(Rect2(r.position + Vector2(x, y) * _scale, Vector2(_scale, _scale * 0.4)), Color(0.55, 0.42, 0.28))
+				c.draw_rect(Rect2(r.position + Vector2(x, y) * _scale, Vector2(_scale, _scale * 0.4)), wall.lightened(0.1))
 			elif ch == "S":
 				station = Vector2(x, y)
 			elif ch == "M":
 				shop = Vector2(x, y)
+			elif ch >= "a" and ch <= "z":
+				doors.append(Rect2(r.position + Vector2(x, y) * _scale, Vector2(_scale, _scale)))
 			x += 1
+	c.draw_rect(r, INK, false, 1.0)
+	for door in doors:  # an opening in the ink line
+		c.draw_rect(door.grow(0.6), Color(0.93, 0.84, 0.64))
 	if station.x >= 0:
 		_icon_station(c, r.position + (station + Vector2(0.5, -1)) * _scale)
 	if shop.x >= 0:
 		_icon_shop(c, r.position + (shop + Vector2(0.5, -1)) * _scale)
-	# Oda adı: oda küçük görünürken yazı da küçülür, sığmıyorsa yazılmaz
+	# Room name: smaller when the room is small, left out when it does not fit
 	var font := ThemeDB.fallback_font
-	var size := clampi(int(_scale * 3.6), 5, 10)
-	while size >= 5 and font.get_string_size(str(d["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > r.size.x - 2.0:
+	var size := clampi(int(_scale * 4.2), 7, 13)
+	while size >= 7 and font.get_string_size(Lang.t(d["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > r.size.x - 2.0:
 		size -= 1
-	if size >= 5:
-		c.draw_string(font, r.position + Vector2(0, maxf(3.0, _scale + 1.0) + size), str(d["name"]),
-				HORIZONTAL_ALIGNMENT_CENTER, r.size.x, size, Color(0.85, 0.85, 0.9, 0.85))
+	if size >= 7:
+		c.draw_string(font, r.position + Vector2(0, maxf(3.0, _scale + 1.0) + size), Lang.t(d["name"]),
+				HORIZONTAL_ALIGNMENT_CENTER, r.size.x, size, INK)
 
 
-func _draw_locked(c: Control, r: Rect2) -> void:
-	c.draw_rect(r, Color(0.05, 0.05, 0.07))
-	c.draw_rect(r, Color(0.26, 0.26, 0.32), false, 1.0)
-	_icon_lock(c, r.get_center())
+## A place he has only heard of: a dashed line and a question mark.
+func _draw_unknown(c: Control, r: Rect2) -> void:
+	var ink := Color(FADED_INK, 0.75)
+	for side: Array in [[r.position, Vector2.RIGHT, r.size.x], [Vector2(r.position.x, r.end.y), Vector2.RIGHT, r.size.x],
+			[r.position, Vector2.DOWN, r.size.y], [Vector2(r.end.x, r.position.y), Vector2.DOWN, r.size.y]]:
+		var at := 0.0
+		while at < side[2]:
+			c.draw_line(side[0] + side[1] * at, side[0] + side[1] * minf(at + 4.0, side[2]), ink, 1.0)
+			at += 7.0
+	c.draw_string(UiStyle.TITLE_FONT, Vector2(r.position.x, r.get_center().y + 6), "?", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 18, ink)
 
 
-func _icon_lock(c: Control, p: Vector2) -> void:
-	var col := Color(0.55, 0.55, 0.62)
-	c.draw_arc(p + Vector2(0, -2), 3.5, PI, TAU, 10, col, 1.5)
-	c.draw_line(p + Vector2(-3.5, -2), p + Vector2(-3.5, 0), col, 1.5)
-	c.draw_line(p + Vector2(3.5, -2), p + Vector2(3.5, 0), col, 1.5)
-	c.draw_rect(Rect2(p + Vector2(-5, 0), Vector2(10, 7)), col)
-	c.draw_rect(Rect2(p + Vector2(-0.75, 2), Vector2(1.5, 3)), Color(0.05, 0.05, 0.07))
+func _icon_skull(c: Control, p: Vector2) -> void:
+	p = p.round()
+	c.draw_rect(Rect2(p + Vector2(-5, -5), Vector2(10, 7)), RED_INK)
+	c.draw_rect(Rect2(p + Vector2(-3, 2), Vector2(6, 3)), RED_INK)
+	for x: float in [-3.0, 1.0]:
+		c.draw_rect(Rect2(p + Vector2(x, -2), Vector2(2, 2)), Color(0.93, 0.84, 0.64))
+	c.draw_rect(Rect2(p + Vector2(-0.5, 3), Vector2(1, 2)), Color(0.93, 0.84, 0.64))
 
 
 func _icon_key(c: Control, p: Vector2, ch: int) -> void:
-	var col: Color = Game.KEYS[ch]["color"]
-	c.draw_arc(p + Vector2(0, -3), 2.6, 0, TAU, 12, col, 1.4)
-	c.draw_line(p, p + Vector2(0, 6), col, 1.4)
-	c.draw_line(p + Vector2(0, 5), p + Vector2(2.5, 5), col, 1.3)
+	var col: Color = Game.KEYS[ch]["color"].darkened(0.45)
+	c.draw_arc(p + Vector2(0, -3), 2.6, 0, TAU, 12, col, 1.6)
+	c.draw_line(p, p + Vector2(0, 6), col, 1.6)
+	c.draw_line(p + Vector2(0, 5), p + Vector2(2.5, 5), col, 1.5)
 
 
 func _icon_station(c: Control, p: Vector2) -> void:
-	c.draw_rect(Rect2(p + Vector2(-5, -4), Vector2(10, 5)), COLOR_GOLD)
-	c.draw_circle(p + Vector2(-3, 2), 1.6, COLOR_GOLD)
-	c.draw_circle(p + Vector2(3, 2), 1.6, COLOR_GOLD)
+	p = p.round()
+	c.draw_rect(Rect2(p + Vector2(-6, -5), Vector2(12, 7)), INK)
+	c.draw_rect(Rect2(p + Vector2(-5, -4), Vector2(10, 4)), Color(0.86, 0.6, 0.24))
+	for x: float in [-3.0, 3.0]:
+		c.draw_circle(p + Vector2(x, 2), 2.4, INK)
 
 
 func _icon_shop(c: Control, p: Vector2) -> void:
-	c.draw_circle(p + Vector2(0, 1), 4.0, Color(0.95, 0.75, 0.3))
-	c.draw_rect(Rect2(p + Vector2(-2, -5), Vector2(4, 3)), Color(0.95, 0.75, 0.3))
-	c.draw_line(p + Vector2(-2.5, -2.5), p + Vector2(2.5, -2.5), Color(0.5, 0.3, 0.1), 1.0)
+	p = p.round()
+	c.draw_circle(p + Vector2(0, 1), 5.0, INK)
+	c.draw_circle(p + Vector2(0, 1), 3.8, Color(0.86, 0.6, 0.24))
+	c.draw_rect(Rect2(p + Vector2(-2, -6), Vector2(4, 3)), INK)

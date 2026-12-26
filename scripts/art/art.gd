@@ -112,11 +112,11 @@ static func string_seed(s: String) -> int:
 ## Bir karakterin üstünde kısa süre görünen konuşma yazısı.
 static func speech(parent: Node2D, pos: Vector2, text: String, color: Color, duration := 2.0) -> void:
 	var l := Label.new()
-	l.text = text
+	l.text = Lang.t(text)
 	l.size = Vector2(300, 14)
 	l.position = pos - Vector2(150, 0)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.add_theme_font_size_override("font_size", 10)
+	l.add_theme_font_size_override("font_size", 13)
 	l.add_theme_color_override("font_color", color)
 	l.add_theme_constant_override("outline_size", 4)
 	l.add_theme_color_override("font_outline_color", Color.BLACK)

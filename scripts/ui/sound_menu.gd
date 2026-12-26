@@ -14,14 +14,14 @@ func _ready() -> void:
 
 
 func open_sound() -> void:
-	open("SES", "Sağ / Sol: değiştir", _sound_items(), "Yukarı/Aşağı: seç    Sağ/Sol: değiştir    {geri}: geri")
+	open("Sound", "Left / Right: change", _sound_items(), "Up/Down: select    Left/Right: change    {geri}: back")
 
 
 func _sound_items() -> Array:
 	return [
-		{"text": "Müzik", "right": _bar(Sound.music_volume), "enabled": true},
-		{"text": "Efektler", "right": _bar(Sound.effect_volume), "enabled": true},
-		{"text": "Geri", "enabled": true},
+		{"text": "Music", "right": _bar(Sound.music_volume), "enabled": true},
+		{"text": "Effects", "right": _bar(Sound.effect_volume), "enabled": true},
+		{"text": "Back", "enabled": true},
 	]
 
 

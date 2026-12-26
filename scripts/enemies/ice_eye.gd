@@ -1,23 +1,24 @@
 extends Enemy
-## Buz Gözü: havada mesafesini korur. Önce ince bir ışıkla nişan alır, sonra o yöne hızlı bir buz kıymığı atar.
+## Donmuş Kafatası: havada süzülür, nişan alır ve arka arkaya iki buz topu atar.
 ## Nişan çizgisi sabitlendikten sonra kıpırdayan oyuncu kurtulur.
 
 const ProjectileScript := preload("res://scripts/enemies/projectile.gd")
-const SPEED := 52.0
+const SPEED := 61.0
 const RANGE := 190.0
 const KEEP := 95.0
 const AIM_TIME := 0.75
 const LOCK_TIME := 0.3     ## Atıştan bu kadar önce nişan sabitlenir
-const SHOT_SPEED := 250.0
+const SHOT_SPEED := 270.0
 
 var _home := Vector2.ZERO
 var _cooldown := 1.2
 var _aim := 0.0
 var _aim_dir := Vector2.RIGHT
+var _shots_left := 0
 
 
 func _init() -> void:
-	max_hp = 3
+	max_hp = 4
 	gold_drop = 6
 	contact_damage = 1
 	knockback_strength = 200.0
@@ -34,6 +35,7 @@ func _ready() -> void:
 	shape.radius = 8.0
 	cs.shape = shape
 	add_child(cs)
+	use_sprite("skull", Vector2(24, 32), 0.0)
 
 
 func _physics_process(delta: float) -> void:
@@ -68,9 +70,18 @@ func _physics_process(delta: float) -> void:
 			_aim_dir = to.normalized()
 		if _aim <= 0.0:
 			_fire()
+			_shots_left -= 1
+			if _shots_left > 0:
+				_aim = LOCK_TIME + 0.12  # ikinci atış: oyuncuya kısa bir an daha döner
+				_aim_dir = to.normalized()
 	elif sees and _cooldown <= 0.0:
 		_aim = AIM_TIME
+		_shots_left = 2
 		_aim_dir = to.normalized()
+
+
+func _process(_delta: float) -> void:
+	_update_anim(1.0 if _aim_dir.x >= 0.0 else -1.0, 1.0 if _aim > 0.0 else 0.0)
 
 
 func _can_see(player: Node2D) -> bool:
@@ -89,21 +100,6 @@ func _fire() -> void:
 
 
 func _draw() -> void:
-	var ice := _color(Color(0.6, 0.86, 1.0))
 	if _aim > 0.0:
 		var locked := _aim <= LOCK_TIME
-		draw_line(_aim_dir * 10.0, _aim_dir * 210.0, Color(eye_color, 0.5 if locked else 0.18), 1.6 if locked else 0.8)
-	Art.glow(self, Vector2.ZERO, 20.0, Color(eye_color, 0.35))
-	# Etrafında dönen kristal parçaları
-	for i in 5:
-		var a := _t * (3.0 if _aim > 0.0 else 1.1) + i * TAU / 5.0
-		var c := Vector2.from_angle(a) * (11.0 - (3.0 if _aim > 0.0 else 0.0))
-		var out := Vector2.from_angle(a)
-		var side := Vector2(-out.y, out.x) * 1.8
-		draw_colored_polygon(PackedVector2Array([c - out * 2.5, c + side, c + out * 4.5, c - side]), ice)
-	draw_circle(Vector2.ZERO, 7.6, _color(body_color.darkened(0.35)))
-	draw_circle(Vector2.ZERO, 6.4, _color(Color(0.88, 0.95, 1.0)))
-	var look := _aim_dir * 2.2
-	draw_circle(look, 3.6, _color(eye_color.darkened(0.25)))
-	draw_circle(look, 1.6 if _aim <= 0.0 else 2.3, Color(0.04, 0.05, 0.1))
-	draw_circle(look + Vector2(-1, -1), 0.7, Color.WHITE)
+		draw_line(_aim_dir * 14.0, _aim_dir * 210.0, Color(eye_color, 0.5 if locked else 0.18), 2.0 if locked else 1.0)

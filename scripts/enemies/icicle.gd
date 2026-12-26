@@ -10,9 +10,11 @@ enum S { HANG, SHAKE, FALL }
 var _state := S.HANG
 var _timer := 0.0
 var _vy := 0.0
+var _shot_down := false   ## Falls because of an arrow: hurts enemies, too
 
 
 func _ready() -> void:
+	add_to_group("arrow_target")
 	collision_layer = 0
 	collision_mask = LAYER_WORLD | LAYER_PLAYER
 	monitorable = false
@@ -26,11 +28,27 @@ func _ready() -> void:
 		if _state != S.FALL:
 			return
 		if body is Player:
-			body.call("take_damage", 1, global_position)
+			body.call("take_damage", 1, global_position, false)
 			_break()
-		elif body is StaticBody2D:
+		elif body is StaticBody2D or body is TileMapLayer:
 			_break()
 	)
+
+
+## Is this worth an arrow now? (the bow aims by itself, player.gd)
+func wants_arrow() -> bool:
+	return _state == S.HANG
+
+
+func arrow_area() -> Rect2:
+	return Rect2(global_position + Vector2(-6, 0), Vector2(12, 20)) if _state != S.FALL else Rect2()
+
+
+## An arrow knocks it down at once: a trap for those who stand below.
+func arrow_hit(_arrow: Node2D) -> bool:
+	_state = S.FALL
+	_shot_down = true
+	return true
 
 
 func _physics_process(delta: float) -> void:
@@ -51,6 +69,12 @@ func _physics_process(delta: float) -> void:
 		S.FALL:
 			_vy = minf(_vy + GRAVITY * delta, 420.0)
 			position.y += _vy * delta
+			if _shot_down:
+				for enemy in get_tree().get_nodes_in_group("enemy"):
+					if enemy is Enemy and Rect2(global_position + Vector2(-14, -6), Vector2(28, 34)).has_point(enemy.global_position):
+						enemy.take_hit(3, Vector2.DOWN)
+						_break()
+						return
 			if position.y > 2000.0:
 				queue_free()
 

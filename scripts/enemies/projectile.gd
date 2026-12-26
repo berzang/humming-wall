@@ -9,6 +9,7 @@ const LIFETIME := 4.0
 
 var velocity := Vector2.ZERO
 var tint := Color(0.7, 1.0, 0.4)  ## Parlaklık rengi (buz mermileri mavi)
+var follow: Node2D = null  ## Turns towards this for the first 1.4 seconds (cultist.gd)
 var _age := 0.0
 
 
@@ -27,6 +28,9 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	_age += delta
+	if follow and is_instance_valid(follow) and _age < 1.4:
+		var wanted := (follow.global_position - global_position).angle()
+		velocity = Vector2.from_angle(rotate_toward(velocity.angle(), wanted, 1.5 * delta)) * velocity.length()
 	position += velocity * delta
 	if _age > LIFETIME:
 		pop()
@@ -37,7 +41,7 @@ func _on_body_entered(body: Node2D) -> void:
 	if body is Player:
 		body.call("take_damage", 1, global_position)
 		pop()
-	elif body is StaticBody2D:
+	elif body is StaticBody2D or body is TileMapLayer:
 		pop()
 
 

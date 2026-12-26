@@ -4,16 +4,17 @@ extends CanvasLayer
 
 const WALK_DISTANCE := 90.0
 const GREEN := Color(0.45, 0.95, 0.5)
-const PANEL := Rect2(150, 8, 340, 58)
+const PANEL := Rect2(150, 8, 340, 71)
 
 ## "keys": ekranda gösterilecek eylemler (oyuncunun ayarladığı gerçek tuşlar yazılır).
 var tasks: Array[Dictionary] = [
-	{"id": "walk", "text": "Yürü", "keys": ["move_left", "move_right"]},
-	{"id": "jump", "text": "Zıpla", "keys": ["jump"]},
-	{"id": "attack", "text": "Kılıç kullan", "keys": ["attack"]},
-	{"id": "up", "text": "Yukarı vur", "keys": ["move_up", "attack"], "plus": true},
-	{"id": "down", "text": "Havada aşağı vur", "keys": ["move_down", "attack"], "plus": true},
-	{"id": "map", "text": "Haritaya bak", "keys": ["map"]},
+	{"id": "walk", "text": "Walk", "keys": ["move_left", "move_right"]},
+	{"id": "jump", "text": "Jump", "keys": ["jump"]},
+	{"id": "attack", "text": "Use your sword", "keys": ["attack"]},
+	{"id": "up", "text": "Strike up", "keys": ["move_up", "attack"], "plus": true},
+	{"id": "down", "text": "Strike down in the air", "keys": ["move_down", "attack"], "plus": true},
+	{"id": "bow", "text": "Shoot your bow", "keys": ["bow"]},
+	{"id": "map", "text": "Open the map", "keys": ["map"]},
 ]
 
 var _done: Dictionary = {}   ## görev id -> tamamlanma animasyonu (0..1)
@@ -47,6 +48,7 @@ func _connect_player() -> void:
 	if _player == null:
 		return
 	_player.jumped.connect(func() -> void: _complete("jump"))
+	_player.shot.connect(func(_strong: bool) -> void: _complete("bow"))
 	_player.attacked.connect(func(dir: Vector2) -> void:
 		if dir == Vector2.UP:
 			_complete("up")
@@ -82,7 +84,7 @@ func _physics_process(delta: float) -> void:
 	_nag_cooldown -= delta
 	if _player.global_position.x < 64.0 and _nag_cooldown <= 0.0:
 		_nag_cooldown = 5.0
-		get_tree().call_group("hud", "show_toast", "Kapı kapalı. Önce yukarıdaki görevleri tamamla.", 2.5)
+		get_tree().call_group("hud", "show_toast", "The door will not move yet. First, remember how to fight.", 2.5)
 
 
 func _complete(id: String) -> void:
@@ -95,7 +97,7 @@ func _complete(id: String) -> void:
 	Game.flags["tutorial_done"] = true
 	get_tree().call_group("room", "unlock_doors")
 	get_tree().call_group("world", "shake", 2.5, 0.3)
-	get_tree().call_group("hud", "show_toast", "Kapı açıldı! Soldaki kapıdan geç.", 3.5)
+	get_tree().call_group("hud", "show_toast", "The door opens. Runa is out there. Go left.", 3.5)
 	var t := create_tween()
 	t.tween_interval(2.5)
 	t.tween_property(_canvas, "modulate:a", 0.0, 0.8)
@@ -106,17 +108,12 @@ func _complete(id: String) -> void:
 func _draw_tasks() -> void:
 	var c := _canvas
 	var font := ThemeDB.fallback_font
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color(0.04, 0.045, 0.07, 0.78)
-	box.border_color = Color(0.96, 0.84, 0.5, 0.35)
-	box.set_border_width_all(1)
-	box.set_corner_radius_all(5)
-	c.draw_style_box(box, PANEL)
-	c.draw_string(font, PANEL.position + Vector2(0, 12), "GÖREVLER", HORIZONTAL_ALIGNMENT_CENTER, PANEL.size.x, 8,
-			Color(0.96, 0.84, 0.5))
-	# 2 sütun, 3 satır
+	c.draw_style_box(UiStyle.small_box(), PANEL)
+	c.draw_string(font, PANEL.position + Vector2(0, 12), "Do your hands still remember?", HORIZONTAL_ALIGNMENT_CENTER, PANEL.size.x, 12,
+			UiStyle.LAMP)
+	# 2 columns, 4 rows
 	for i in tasks.size():
-		var pos := PANEL.position + Vector2(12 + (i / 3) * 160, 25 + (i % 3) * 13.0)
+		var pos := PANEL.position + Vector2(12 + (i / 4) * 160, 25 + (i % 4) * 13.0)
 		_draw_task(c, font, tasks[i], pos)
 
 
@@ -130,22 +127,22 @@ func _draw_task(c: Control, font: Font, task: Dictionary, pos: Vector2) -> void:
 				Color.WHITE, 1.3, true)
 	else:
 		c.draw_arc(mark, 3.8, 0, TAU, 18, Color(0.6, 0.62, 0.7), 1.0, true)
-	var col := Color(0.88, 0.89, 0.94).lerp(GREEN, 1.0 if done else 0.0)
+	var col := UiStyle.PARCHMENT.lerp(GREEN, 1.0 if done else 0.0)
 	var x := pos.x + 13.0
-	c.draw_string(font, Vector2(x, pos.y), task["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, 9, col)
-	x += font.get_string_size(task["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x + 6.0
+	c.draw_string(font, Vector2(x, pos.y), task["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, col)
+	x += font.get_string_size(task["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 6.0
 	var keys: Array = task["keys"]
 	for i in keys.size():
 		if i > 0 and task.get("plus", false):
-			c.draw_string(font, Vector2(x, pos.y), "+", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(col, 0.7))
+			c.draw_string(font, Vector2(x, pos.y), "+", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(col, 0.7))
 			x += 8.0
 		var key_text := InputSetup.prompt(keys[i])
-		var w := font.get_string_size(key_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 7.0
+		var w := font.get_string_size(key_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 7.0
 		var cap := StyleBoxFlat.new()
 		cap.bg_color = Color(col, 0.16)
 		cap.border_color = Color(col, 0.6)
 		cap.set_border_width_all(1)
 		cap.set_corner_radius_all(2)
 		c.draw_style_box(cap, Rect2(x, pos.y - 8.5, w, 11))
-		c.draw_string(font, Vector2(x + 3.5, pos.y - 0.3), key_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, col)
+		c.draw_string(font, Vector2(x + 3.5, pos.y - 0.3), key_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, col)
 		x += w + 3.0

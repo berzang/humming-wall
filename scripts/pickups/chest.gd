@@ -3,6 +3,8 @@ extends CharacterBody2D  # hareket etmez; CharacterBody olması kılıcın algı
 ## Oyuncu içinden geçebilir; sadece kılıç onu "görür" (düşman katmanında).
 
 const GoldCoinScript := preload("res://scripts/pickups/gold_coin.gd")
+const CLOSED := preload("res://assets/props/chest.png")
+const OPEN := preload("res://assets/props/chest_open.png")
 const LAYER_ENEMY := 4
 const HITS_NEEDED := 3
 
@@ -21,7 +23,7 @@ func _ready() -> void:
 	if opened:
 		collision_layer = 0
 	if not opened:
-		_glow = Art.make_light(Color(1.0, 0.85, 0.4), 50.0, 0.7)
+		_glow = Art.make_light(Color(1.0, 0.85, 0.4), 60.0, 0.45)
 		add_child(_glow)
 	var cs := CollisionShape2D.new()
 	var shape := RectangleShape2D.new()
@@ -60,18 +62,6 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	var off := Vector2(randf_range(-1.5, 1.5), 0) if _shake > 0.0 else Vector2.ZERO
-	var wood := Color(0.45, 0.27, 0.13)
-	var trim := Color(0.95, 0.75, 0.25)
-	if opened:
-		draw_rect(Rect2(off + Vector2(-10, -2), Vector2(20, 8)), wood)
-		draw_rect(Rect2(off + Vector2(-9, -2), Vector2(18, 3)), Color(0.08, 0.05, 0.03))
-		draw_colored_polygon(PackedVector2Array([off + Vector2(-10, -2), off + Vector2(10, -2),
-				off + Vector2(8, -12), off + Vector2(-12, -10)]), wood.darkened(0.2))
-	else:
-		draw_rect(Rect2(off + Vector2(-10, -6), Vector2(20, 12)), wood)
-		draw_rect(Rect2(off + Vector2(-10, -6), Vector2(20, 5)), wood.lightened(0.12))
-		draw_rect(Rect2(off + Vector2(-10, -1.5), Vector2(20, 1.5)), trim)
-		draw_rect(Rect2(off + Vector2(-2, -3), Vector2(4, 5)), trim)
-		draw_rect(Rect2(off + Vector2(-10, -6), Vector2(1.5, 12)), trim)
-		draw_rect(Rect2(off + Vector2(8.5, -6), Vector2(1.5, 12)), trim)
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var off := Vector2(roundf(randf_range(-1.5, 1.5)), 0) if _shake > 0.0 else Vector2.ZERO
+	draw_texture(OPEN if opened else CLOSED, Vector2(-16, -21) + off)

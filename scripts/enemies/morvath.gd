@@ -3,14 +3,15 @@ extends Enemy
 ## durumun süresi (_timer) bitince sıradaki duruma geçer.
 ##   1. evre: ışınlanıp pençe atar, gölge topu fırlatır.
 ##   2. evre: yüksek dalga (çift zıplama ister) ve hızlı hücum eklenir.
-##   3. evre: şimşek eklenir. Elara bir kez ışığıyla onu sersemletir.
+##   3. evre: şimşek eklenir ve şövalyenin kılığına girer. Runa bir kez onu sersemletir.
+## Bulunan her anı canını azaltır (memory_weakness): her anı ondan bir parça güç alır.
 ## Bütün ayarlar scenes/morvath.tscn açılınca Inspector'da görünür.
 
 const ProjectileScript := preload("res://scripts/enemies/projectile.gd")
 const ShockwaveScript := preload("res://scripts/enemies/shockwave.gd")
 const LightningScript := preload("res://scripts/enemies/lightning.gd")
 
-const BOSS_NAME := "GÖLGE LORDU MORVATH"
+const BOSS_NAME := "Morvath, the Memory Eater"
 const FLOOR_Y := 22 * 16.0
 const GROUND_Y := FLOOR_Y - 28.0   ## Yerin biraz üstünde süzülür
 const LEFT := 40.0
@@ -19,9 +20,10 @@ const SPEECH_COLOR := Color(1.0, 0.42, 0.48)
 
 enum S { SLEEP, TALK, HOVER, VANISH, CLAW_READY, WAVE_READY, RUSH_READY, RUSH, CAST, REST, STUNNED, DYING }
 
-@export var health := 110
+@export var health := 124
+@export var memory_weakness := 14      ## Health lost for each memory the player has found
 @export var trigger_x := 610.0        ## Oyuncu bu noktanın soluna geçince konuşma başlar
-@export var hover_speed := 125.0
+@export var hover_speed := 145.0
 
 @export_group("Pençe")
 @export var claw_warning := 0.42
@@ -29,15 +31,15 @@ enum S { SLEEP, TALK, HOVER, VANISH, CLAW_READY, WAVE_READY, RUSH_READY, RUSH, C
 
 @export_group("Gölge topu")
 @export var orb_count := 3
-@export var orb_speed := 185.0
+@export var orb_speed := 200.0
 
 @export_group("Dalga")
 @export var wave_height := 72.0
-@export var wave_speed := 180.0
+@export var wave_speed := 197.5
 
 @export_group("Hücum")
 @export var rush_warning := 0.75
-@export var rush_speed := 400.0
+@export var rush_speed := 435.0
 
 @export_group("Şimşek")
 @export var lightning_count := 5
@@ -55,7 +57,7 @@ var _side := 1.0               ## Oyuncunun hangi yanında duracağı
 var _last_attack := ""
 var _next_attack := ""         ## Doluysa sıradaki saldırı budur (her evre yeni saldırısıyla başlar)
 var _rushes_left := 0
-var _elara_helped := false
+var _runa_helped := false
 var _claw_fx := 0.0
 var _player: Player
 
@@ -63,7 +65,8 @@ var _player: Player
 
 
 func _ready() -> void:
-	max_hp = health
+	add_to_group("boss")
+	max_hp = health - memory_weakness * Memories.count()
 	gold_drop = 0
 	knockback_strength = 0.0
 	body_color = Color(0.2, 0.08, 0.28)
@@ -78,6 +81,7 @@ func _physics_process(delta: float) -> void:
 	_tick(delta)
 	_claw_fx = maxf(_claw_fx - delta, 0.0)
 	_figure.scale.x = _face
+	_figure.pose = _pose()
 	_figure.modulate = Color(5, 5, 5, _figure.modulate.a) if _flash > 0.0 else Color(1, 1, 1, _figure.modulate.a)
 	_player = get_tree().get_first_node_in_group("player") as Player
 	if _player == null:
@@ -121,7 +125,7 @@ func _physics_process(delta: float) -> void:
 			_fly_to(Vector2(position.x, GROUND_Y), 200.0, delta)
 			if _timer <= 0.0:
 				_side = -_side
-				_go(S.HOVER, 0.75 if _phase == 1 else 0.5)
+				_go(S.HOVER, 0.675 if _phase == 1 else 0.45)
 		S.STUNNED:
 			_fly_to(Vector2(position.x, GROUND_Y), 200.0, delta)
 			if _timer <= 0.0:
@@ -152,14 +156,14 @@ func _start_fight() -> void:
 		Game.flags["morvath_met"] = true
 		var world := get_tree().get_first_node_in_group("world")
 		await world.say([
-			["Elara", "Şövalye! Geleceğini biliyordum!"],
-			["Morvath", "Bunca yol... Ben ise hep burada, başladığın yerin tepesindeydim."],
-			["Şövalye", "Ona bir yemin ettim, Morvath. Bugün o yemini tutacağım."],
-			["Morvath", "O halde yemininle birlikte karanlığa gömül!"],
+			["Morvath", "You again. She does not even know you."],
+			["Runa", "Who is that man? Why does he look so sad?"],
+			["Aren", "I came to take her home."],
+			["Morvath", "Home? I ate that word this morning."],
 		])
-	get_tree().call_group("hud", "show_boss", BOSS_NAME, hp, max_hp)
+	get_tree().call_group("hud", "show_boss", BOSS_NAME, hp, max_hp, "He has Runa", [0.667, 0.333])
 	get_tree().call_group("world", "shake", 5.0, 0.6)
-	Sound.music("boss")
+	Sound.music("final")
 	Sound.play("roar")
 	_go(S.HOVER, 0.9)
 
@@ -275,11 +279,36 @@ func take_hit(damage: int, dir: Vector2) -> void:
 	if _phase == 1 and hp <= max_hp * 2 / 3:
 		_phase = 2
 		_next_attack = "wave"
-		_say("Yeter! Gölgelerim seni yutacak!")
+		_say("Why fight for someone who has forgotten you?")
 	elif _phase == 2 and hp <= max_hp / 3:
 		_phase = 3
 		_next_attack = "lightning"
-		_elara_helps()
+		_show_true_face()
+		_runa_helps()
+
+
+## Phase 3: he takes the shape of the hero, to fool Runa.
+func _show_true_face() -> void:
+	var shadow := Figure.new()
+	shadow.kind = Figure.Kind.SHADOW
+	shadow.position = _figure.position
+	_figure.queue_free()
+	_figure = shadow
+	add_child(shadow)
+	get_parent().add_child(_death_burst())
+	get_tree().call_group("hud", "show_boss", "Morvath", hp, max_hp, "He wears your face", [0.667, 0.333])
+	_say("Then I will be you. She will love me instead!")
+
+
+## Which animation fits the state: [robe, shadow hero]
+func _pose() -> String:
+	var poses: Array = {
+		S.CLAW_READY: ["windup", "idle"], S.WAVE_READY: ["cast", "kneel"], S.RUSH_READY: ["windup", "kneel"],
+		S.RUSH: ["run", "dash"], S.CAST: ["cast", "attack_2"], S.STUNNED: ["idle", "hurt"], S.DYING: ["death", "kneel"],
+	}.get(_state, ["idle", "idle"])
+	if _claw_fx > 0.0 or (_state == S.REST and _last_attack == "claw"):
+		poses = ["claw", "attack_1"]
+	return poses[1 if _phase == 3 else 0]
 
 
 func _say(text: String) -> void:
@@ -288,11 +317,11 @@ func _say(text: String) -> void:
 	get_tree().call_group("world", "shake", 5.0, 0.5)
 
 
-## 3. evre başlarken Elara ışığıyla Morvath'ı bir kez sersemletir.
-func _elara_helps() -> void:
-	if _elara_helped:
+## 3. evre başlarken Runa ışığıyla Morvath'ı bir kez sersemletir.
+func _runa_helps() -> void:
+	if _runa_helped:
 		return
-	_elara_helped = true
+	_runa_helped = true
 	get_tree().call_group("cage", "shine", global_position)
 	get_tree().call_group("world", "shake", 5.0, 0.5)
 	Sound.play("heal")
@@ -310,7 +339,7 @@ func _die() -> void:
 	get_tree().call_group("projectile", "pop")
 	get_tree().call_group("world", "shake", 7.0, 1.6)
 	Sound.play("roar")
-	Art.speech(self, Vector2(0, -56), "Hayır... Işık... olamaz...", SPEECH_COLOR, 1.4)
+	Art.speech(self, Vector2(0, -56), "But... they were so warm...", SPEECH_COLOR, 1.4)
 	var t := create_tween()
 	for i in 6:
 		t.tween_callback(func() -> void: _flash = 0.12)

@@ -1,39 +1,53 @@
 extends Interactable
-## Tüccar Lenny: ilk seferde kendini tanıtır, sonra market menüsünü açar.
+## Lenny, the old trader. The soldiers left him behind. The first talk tells what happened, later he opens the shop.
+## His stall has two pictures: what is behind him, and the counter and the awning in front of him.
+
+const BACK := preload("res://assets/props/stall_back.png")
+const FRONT := preload("res://assets/props/stall_front.png")
 
 
 func _ready() -> void:
-	prompt_text = "Lenny ile konuş"
-	zone_size = Vector2(64, 32)
+	prompt_text = "Talk to Lenny"
+	zone_size = Vector2(110, 32)
 	super()
-	var lamp := Art.make_light(Color(1.0, 0.82, 0.5), 110.0, 1.0)
-	lamp.position = Vector2(28, -22)
+	z_index = -1
+	_prompt.position.y = -104
+	var lamp := Art.make_light(Color(1.0, 0.74, 0.42), 130.0, 0.4)
+	lamp.position = Vector2(38, -50)
 	add_child(lamp)
+	_add_picture(BACK)
+	var sprite := AnimatedSprite2D.new()
+	sprite.sprite_frames = load("res://resources/anim/oldman.tres")
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sprite.position = Vector2(2, -37)
+	add_child(sprite)
+	sprite.play("idle")
+	_add_picture(FRONT)
+	var sign_text := UiStyle.rich_title(17, 0)
+	sign_text.add_theme_color_override("default_color", Color(0.95, 0.82, 0.55))
+	sign_text.text = "[center]Lenny[/center]"
+	sign_text.size = Vector2(60, 18)
+	sign_text.position = Vector2(-30, -17)
+	add_child(sign_text)
+
+
+func _add_picture(texture: Texture2D) -> void:
+	var picture := Sprite2D.new()
+	picture.texture = texture
+	picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	picture.centered = false
+	picture.position = Vector2(-60, -84)
+	add_child(picture)
+
+
+func _process(delta: float) -> void:
+	super(delta)
+	queue_redraw()
+
+
+func _draw() -> void:
+	Art.glow(self, Vector2(38, -50), 30.0 + 2.0 * sin(_t * 6.0), Color(1.0, 0.72, 0.36, 0.4))
 
 
 func _interact(_player: Player) -> void:
 	get_tree().call_group("world", "talk_to_merchant")
-
-
-func _draw() -> void:
-	var cloth := Color(0.36, 0.22, 0.4)
-	var wood := Color(0.42, 0.28, 0.16)
-	var gold := Color(1.0, 0.82, 0.3)
-	# Tezgâh
-	draw_rect(Rect2(-30, -12, 26, 12), wood)
-	draw_rect(Rect2(-31, -13, 28, 2), wood.lightened(0.2))
-	draw_circle(Vector2(-24, -15), 2.5, Color(0.8, 0.2, 0.25))   # iksir
-	draw_rect(Rect2(-17, -17, 5, 4), gold.darkened(0.2))         # kese
-	draw_circle(Vector2(-9, -15), 2.0, Color(0.3, 0.6, 0.9))
-	# Tüccar (kukuletalı, hafif sallanır)
-	var sway := sin(_t * 1.6) * 0.8
-	draw_colored_polygon(PackedVector2Array([Vector2(2, 0), Vector2(20, 0), Vector2(16 + sway, -20), Vector2(6 + sway, -20)]), cloth)
-	draw_circle(Vector2(11 + sway, -22), 6.0, cloth)
-	draw_circle(Vector2(10 + sway, -21), 3.5, Color(0.05, 0.03, 0.06))
-	draw_circle(Vector2(9 + sway, -21.5), 0.9, gold)
-	draw_circle(Vector2(11.5 + sway, -21.5), 0.9, gold)
-	# Fener
-	var flicker := 0.85 + sin(_t * 6.0) * 0.1
-	draw_line(Vector2(22, -14), Vector2(28, -24), wood, 1.5)
-	draw_circle(Vector2(28, -22), 2.2, Color(1.0, 0.85, 0.45, flicker))
-	draw_circle(Vector2(28, -22), 10.0, Color(1.0, 0.85, 0.45, 0.1 * flicker))

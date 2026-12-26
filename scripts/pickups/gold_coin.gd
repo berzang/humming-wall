@@ -1,6 +1,7 @@
 extends RigidBody2D
 ## Altın parası: sekerek yere düşer, oyuncu dokununca toplanır.
 
+const COIN := preload("res://assets/ui/icon_coin.png")
 const LAYER_WORLD := 1
 const LAYER_PLAYER := 2
 const LAYER_COIN := 8
@@ -56,7 +57,7 @@ func _physics_process(_delta: float) -> void:
 
 func _collect() -> void:
 	Game.add_gold(value)
-	Sound.play("coin")
+	Sound.coin()
 	var spark := CPUParticles2D.new()
 	spark.position = position
 	spark.one_shot = true
@@ -75,14 +76,7 @@ func _collect() -> void:
 
 
 func _draw() -> void:
-	# Dönen para efekti: yatayda daralıp genişler
-	var spin := maxf(absf(cos(_age * 5.0)), 0.25)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2(spin, 1))
-	draw_circle(Vector2.ZERO, 3.6, Color(0.85, 0.6, 0.1))
-	draw_circle(Vector2.ZERO, 2.6, Color(1.0, 0.84, 0.28))
-	draw_circle(Vector2(-0.8, -0.8), 0.9, Color(1, 1, 0.85))
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	draw_circle(Vector2.ZERO, 6.5, Color(1.0, 0.8, 0.3, 0.12))
-	if fmod(_age + value * 0.37, 1.6) < 0.12:  # ara sıra parıldar
-		draw_line(Vector2(-4, 0), Vector2(4, 0), Color(1, 1, 0.9, 0.8), 0.8)
-		draw_line(Vector2(0, -4), Vector2(0, 4), Color(1, 1, 0.9, 0.8), 0.8)
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	draw_circle(Vector2.ZERO, 7.0, Color(1.0, 0.8, 0.3, 0.1))
+	var wide := maxf(roundf(absf(cos(_age * 5.0)) * 9.0), 3.0)  # it turns: wide, narrow, wide
+	draw_texture_rect(COIN, Rect2(-wide * 0.5, -4.5, wide, 9.0), false)

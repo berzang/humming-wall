@@ -21,5 +21,6 @@ position = Vector2(0, 11)
 script = ExtResource("2_figure")
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=1776657895]
+process_callback = 0
 position_smoothing_enabled = true
-position_smoothing_speed = 7.0
+position_smoothing_speed = 11.0

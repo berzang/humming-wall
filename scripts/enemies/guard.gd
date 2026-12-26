@@ -1,11 +1,12 @@
 extends Enemy
-## Kristal Nöbetçi: kalkanı önden gelen vuruşları keser.
+## Yeminli İskelet: kalkanı önden gelen vuruşları keser.
+## Kalkanına iki kez vurulursa sabrı taşar ve hemen karşı saldırıya geçer.
 ## Arkasından, üstünden ya da hamlesinden sonra kalkanı inmişken vurulur.
 
 const GRAVITY := 900.0
-const LUNGE_RANGE := 62.0
-const LUNGE_SPEED := 190.0
-const TURN_DELAY := 0.45  ## Oyuncu arkasına geçince dönmesi bu kadar sürer (vurma fırsatı)
+const LUNGE_RANGE := 74.0
+const LUNGE_SPEED := 215.0
+const TURN_DELAY := 0.38  ## Oyuncu arkasına geçince dönmesi bu kadar sürer (vurma fırsatı)
 
 enum S { PATROL, WINDUP, LUNGE, OPEN }
 
@@ -16,6 +17,7 @@ var _dir := -1.0
 var _turn := 0.0
 var _cooldown := 0.6
 var _block := 0.0
+var _blocked_hits := 0
 
 
 func _init() -> void:
@@ -35,6 +37,7 @@ func _ready() -> void:
 	cs.shape = shape
 	cs.position = Vector2(0, -4)
 	add_child(cs)
+	use_sprite("skeleton", Vector2(47, 61), 8.0, 1.0, Color(0.5, 0.85, 1.0, 0.4))
 
 
 func shield_up() -> bool:
@@ -46,6 +49,12 @@ func take_hit(damage: int, dir: Vector2) -> void:
 		_block = 0.18
 		_knock = Vector2(signf(dir.x) * 60.0, 0)
 		_spark()
+		Sound.play("hit")
+		_blocked_hits += 1
+		if _blocked_hits >= 2 and _state == S.PATROL:
+			_blocked_hits = 0
+			_state = S.WINDUP
+			_timer = 0.3
 		return
 	super(damage, dir)
 
@@ -59,7 +68,7 @@ func _physics_process(delta: float) -> void:
 	_block = maxf(_block - delta, 0.0)
 	velocity.y = minf(velocity.y + GRAVITY * delta, 400.0)
 	_knock = _knock.move_toward(Vector2.ZERO, 600.0 * delta)
-	var player := get_tree().get_first_node_in_group("player") as Node2D
+	var player := get_tree().get_first_node_in_group("player") as Player
 	var to := player.global_position - global_position if player else Vector2(9999, 0)
 	var sees := player != null and absf(to.y) < 44.0 and can_see(player, stats.sight_range)
 	var vx := 0.0
@@ -89,6 +98,8 @@ func _physics_process(delta: float) -> void:
 				_state = S.LUNGE
 				_timer = 0.28
 		S.LUNGE:
+			if player:
+				hurt_in_area(player, Rect2(0, -30, 58, 38), _dir)
 			vx = _dir * LUNGE_SPEED if _ground_ahead() else 0.0
 			if _timer <= 0.0:
 				_state = S.OPEN
@@ -99,6 +110,12 @@ func _physics_process(delta: float) -> void:
 				_cooldown = 0.8
 	velocity.x = vx + _knock.x
 	move_and_slide()
+	match _state:
+		S.WINDUP: play_anim("windup")
+		S.LUNGE: play_anim("attack")
+		S.OPEN: play_anim("idle")
+		_: play_anim("shield" if sees else "walk")
+	_update_anim(_dir, 1.0 if _state == S.WINDUP or _block > 0.0 else 0.0)
 
 
 func _ground_ahead() -> bool:
@@ -114,39 +131,3 @@ func _spark() -> void:
 	p.lifetime = 0.25
 	p.color = Color(0.8, 0.97, 1.0)
 	get_parent().call_deferred("add_child", p)
-
-
-func _draw() -> void:
-	draw_set_transform(Vector2(0, 8), 0.0, Vector2(_dir, 1))
-	var armor := _color(body_color)
-	var light := _color(body_color.lightened(0.3))
-	var dark := _color(body_color.darkened(0.5))
-	var ice := _color(Color(0.55, 0.88, 1.0))
-	var lean := 0.0
-	match _state:
-		S.WINDUP: lean = -3.0
-		S.LUNGE: lean = 5.0
-	var step := sin(_t * 9.0) * 2.0 if absf(velocity.x) > 5.0 else 0.0
-	draw_rect(Rect2(-5 + step, -8, 4, 8), dark)
-	draw_rect(Rect2(1 - step, -8, 4, 8), dark)
-	var c := Vector2(lean * 0.5, -14)
-	draw_colored_polygon(Art.ellipse(c, Vector2(7.5, 8.5), 18), armor)
-	draw_colored_polygon(Art.ellipse(c + Vector2(-2, -2), Vector2(4, 5), 14), light)
-	# Sırtından çıkan buz kristalleri (zayıf yanı belli olsun)
-	for i in 3:
-		var b := c + Vector2(-6, -4 + i * 4.0)
-		draw_colored_polygon(PackedVector2Array([b + Vector2(0, -2), b + Vector2(-7 - i % 2 * 2, -3), b + Vector2(0, 2)]), ice)
-	# Baş ve göz yarığı
-	var head := c + Vector2(1.5 + lean * 0.4, -11)
-	draw_colored_polygon(Art.ellipse(head, Vector2(4.8, 5.2), 16), armor)
-	draw_colored_polygon(PackedVector2Array([head + Vector2(-3, -4), head + Vector2(0, -11), head + Vector2(3, -4)]), ice)
-	draw_line(head + Vector2(0.5, 0), head + Vector2(4.6, 0), _color(eye_color), 1.6)
-	if _state == S.WINDUP:
-		Art.glow(self, head + Vector2(3, 0), 13.0, Color(eye_color, 0.8))
-	# Kalkan: önde; hamleden sonra aşağı iner
-	var sh := c + (Vector2(10 + lean, -1) if shield_up() else Vector2(11 + lean, 7))
-	var h := 11.0 if shield_up() else 6.0
-	var face := Color.WHITE if _block > 0.0 else ice.darkened(0.25)
-	draw_colored_polygon(PackedVector2Array([sh + Vector2(-2, -h), sh + Vector2(3, -h * 0.7), sh + Vector2(4, h * 0.4),
-			sh + Vector2(-1, h)]), face)
-	draw_line(sh + Vector2(1, -h * 0.75), sh + Vector2(1.5, h * 0.5), Color(1, 1, 1, 0.7), 1.0)
