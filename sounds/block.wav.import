@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://cjtma30tpwaqs"
-path="res://.godot/imported/music_castle.wav-1892f5e62f10b70469e5a958d29c5286.sample"
+uid="uid://dbcxttq7qpc5k"
+path="res://.godot/imported/block.wav-465a3fae292ac31630867a313eb00cf2.sample"
 
 [deps]
 
-source_file="res://sounds/music_castle.wav"
-dest_files=["res://.godot/imported/music_castle.wav-1892f5e62f10b70469e5a958d29c5286.sample"]
+source_file="res://sounds/block.wav"
+dest_files=["res://.godot/imported/block.wav-465a3fae292ac31630867a313eb00cf2.sample"]
 
 [params]
 
