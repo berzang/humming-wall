@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="EnemyStats" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/enemy_stats.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+max_hp = 3
+gold_drop = 4
+speed = 41.0
+sight_range = 150.0
+memory_time = 1.6
+chase_speed = 101.0
+attack_range = 42.0
+warning_time = 0.46
+rest_time = 0.575

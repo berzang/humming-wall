@@ -1,0 +1,154 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/enemies/eye_attack.png" id="1_ey5h6"]
+[ext_resource type="Texture2D" path="res://assets/enemies/eye_death.png" id="2_ndu4r"]
+[ext_resource type="Texture2D" path="res://assets/enemies/eye_flight.png" id="3_iqf80"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_kkra1"]
+atlas = ExtResource("1_ey5h6")
+region = Rect2(552, 0, 92, 62)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_1105l"]
+atlas = ExtResource("1_ey5h6")
+region = Rect2(644, 0, 92, 62)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_onqme"]
+atlas = ExtResource("2_ndu4r")
+region = Rect2(0, 0, 92, 62)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_86g53"]
+atlas = ExtResource("2_ndu4r")
+region = Rect2(92, 0, 92, 62)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_81gfo"]
+atlas = ExtResource("2_ndu4r")
+region = Rect2(184, 0, 92, 62)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_vykqc"]
+atlas = ExtResource("2_ndu4r")
+region = Rect2(276, 0, 92, 62)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_qs1od"]
+atlas = ExtResource("3_iqf80")
+region = Rect2(0, 0, 92, 62)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_kc1to"]
+atlas = ExtResource("3_iqf80")
+region = Rect2(92, 0, 92, 62)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_0nmd3"]
+atlas = ExtResource("3_iqf80")
+region = Rect2(184, 0, 92, 62)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_f2w4w"]
+atlas = ExtResource("3_iqf80")
+region = Rect2(276, 0, 92, 62)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_eyhbr"]
+atlas = ExtResource("3_iqf80")
+region = Rect2(368, 0, 92, 62)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_wqqb1"]
+atlas = ExtResource("3_iqf80")
+region = Rect2(460, 0, 92, 62)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_dvyem"]
+atlas = ExtResource("3_iqf80")
+region = Rect2(552, 0, 92, 62)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_mihtx"]
+atlas = ExtResource("3_iqf80")
+region = Rect2(644, 0, 92, 62)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_bekf0"]
+atlas = ExtResource("1_ey5h6")
+region = Rect2(184, 0, 92, 62)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_df4da"]
+atlas = ExtResource("1_ey5h6")
+region = Rect2(276, 0, 92, 62)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_yfuce"]
+atlas = ExtResource("1_ey5h6")
+region = Rect2(368, 0, 92, 62)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_faj5f"]
+atlas = ExtResource("1_ey5h6")
+region = Rect2(460, 0, 92, 62)
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_kkra1")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_1105l")
+}],
+"loop": 1,
+"name": &"bite",
+"speed": 10.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_onqme")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_86g53")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_81gfo")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_vykqc")
+}],
+"loop": 0,
+"name": &"death",
+"speed": 9.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_qs1od")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_kc1to")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_0nmd3")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_f2w4w")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_eyhbr")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_wqqb1")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_dvyem")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_mihtx")
+}],
+"loop": 1,
+"name": &"fly",
+"speed": 12.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_bekf0")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_df4da")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_yfuce")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_faj5f")
+}],
+"loop": 0,
+"name": &"windup",
+"speed": 12.0
+}]

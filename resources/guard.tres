@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1")
-max_hp = 5
+max_hp = 6
 gold_drop = 6
-speed = 26.0
+speed = 38.0
 sight_range = 150.0

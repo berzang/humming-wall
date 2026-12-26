@@ -88,8 +88,8 @@ function music(name, chords, bar, pattern, wave, octave, drums) {
   save("music_" + name, d, 0.55);
 }
 const Am = [57, 60, 64], F = [53, 57, 60], C = [48, 52, 55], G = [55, 59, 62], Em = [52, 55, 59], Dm = [50, 53, 57], Bb = [46, 50, 53], E = [52, 56, 59];
-music("castle", [Am, F, C, Em, Am, Dm, F, E], 3.4, [0, -1, 2, 1, 3, -1, 2, -1], "soft", 1, false);
-music("crystal", [Dm, Bb, F, C, Dm, Am, Bb, Am], 3.2, [5, 4, 3, -1, 4, 2, -1, 3], "bell", 1, false);
-music("title", [F, C, G, Am, F, C, Dm, G], 3.6, [0, 1, 2, 3, 2, 1, 4, -1], "bell", 1, false);
-music("boss", [Em, Em, C, Dm, Em, Em, F, E, Em, G, C, Dm, Am, F, E, E], 1.7, [0, 2, 1, 3, 0, 2, 4, 3], "soft", 1, true);
+// old version, replaced by tools/music: music("castle", [Am, F, C, Em, Am, Dm, F, E], 3.4, [0, -1, 2, 1, 3, -1, 2, -1], "soft", 1, false);
+// old version, replaced by tools/music: music("crystal", [Dm, Bb, F, C, Dm, Am, Bb, Am], 3.2, [5, 4, 3, -1, 4, 2, -1, 3], "bell", 1, false);
+// old version, replaced by tools/music: music("title", [F, C, G, Am, F, C, Dm, G], 3.6, [0, 1, 2, 3, 2, 1, 4, -1], "bell", 1, false);
+// old version, replaced by tools/music: music("boss", [Em, Em, C, Dm, Em, Em, F, E, Em, G, C, Dm, Am, F, E, E], 1.7, [0, 2, 1, 3, 0, 2, 4, 3], "soft", 1, true);
 console.log("sesler yazildi:", fs.readdirSync(OUT).filter(f => f.endsWith(".wav")).length);

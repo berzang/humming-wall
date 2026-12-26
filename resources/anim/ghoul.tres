@@ -1,0 +1,67 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/enemies/ghoul.png" id="1_4a88v"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_xft8h"]
+atlas = ExtResource("1_4a88v")
+region = Rect2(0, 0, 57, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_qay7u"]
+atlas = ExtResource("1_4a88v")
+region = Rect2(57, 0, 57, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_yttu0"]
+atlas = ExtResource("1_4a88v")
+region = Rect2(114, 0, 57, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_sug28"]
+atlas = ExtResource("1_4a88v")
+region = Rect2(171, 0, 57, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_rg472"]
+atlas = ExtResource("1_4a88v")
+region = Rect2(228, 0, 57, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_p8upe"]
+atlas = ExtResource("1_4a88v")
+region = Rect2(285, 0, 57, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_so7k4"]
+atlas = ExtResource("1_4a88v")
+region = Rect2(342, 0, 57, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_lglmn"]
+atlas = ExtResource("1_4a88v")
+region = Rect2(399, 0, 57, 60)
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_xft8h")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_qay7u")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_yttu0")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_sug28")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_rg472")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_p8upe")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_so7k4")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_lglmn")
+}],
+"loop": 1,
+"name": &"run",
+"speed": 13.0
+}]

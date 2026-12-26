@@ -1,0 +1,25 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/bosses/fire_column.png" id="1_ugnmq"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_x0yym"]
+atlas = ExtResource("1_ugnmq")
+region = Rect2(0, 0, 74, 160)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_7kytn"]
+atlas = ExtResource("1_ugnmq")
+region = Rect2(74, 0, 74, 160)
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_x0yym")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_7kytn")
+}],
+"loop": 1,
+"name": &"burn",
+"speed": 12.0
+}]

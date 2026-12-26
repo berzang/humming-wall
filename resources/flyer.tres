@@ -5,8 +5,12 @@
 [resource]
 script = ExtResource("1")
 max_hp = 2
-gold_drop = 2
-speed = 55.0
-sight_range = 150.0
+gold_drop = 3
+speed = 73.0
+sight_range = 165.0
 memory_time = 2.5
-flee_time = 1.2
+flee_time = 1.0
+chase_speed = 280.0
+attack_range = 78.0
+warning_time = 0.5
+rest_time = 2.0

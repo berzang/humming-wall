@@ -1,0 +1,73 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/bosses/nightmare_gallop.png" id="1_alm7t"]
+[ext_resource type="Texture2D" path="res://assets/bosses/nightmare_idle.png" id="2_xjcto"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_wc0cb"]
+atlas = ExtResource("1_alm7t")
+region = Rect2(0, 0, 144, 96)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_bibes"]
+atlas = ExtResource("1_alm7t")
+region = Rect2(144, 0, 144, 96)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_blyd1"]
+atlas = ExtResource("1_alm7t")
+region = Rect2(288, 0, 144, 96)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_y0yy3"]
+atlas = ExtResource("1_alm7t")
+region = Rect2(432, 0, 144, 96)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_e0ok7"]
+atlas = ExtResource("2_xjcto")
+region = Rect2(0, 0, 144, 96)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_6rsfn"]
+atlas = ExtResource("2_xjcto")
+region = Rect2(144, 0, 144, 96)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_us5a8"]
+atlas = ExtResource("2_xjcto")
+region = Rect2(288, 0, 144, 96)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_syr5y"]
+atlas = ExtResource("2_xjcto")
+region = Rect2(432, 0, 144, 96)
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_wc0cb")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_bibes")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_blyd1")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_y0yy3")
+}],
+"loop": 1,
+"name": &"gallop",
+"speed": 11.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_e0ok7")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_6rsfn")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_us5a8")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_syr5y")
+}],
+"loop": 1,
+"name": &"idle",
+"speed": 7.0
+}]

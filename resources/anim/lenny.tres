@@ -1,0 +1,39 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/people/lenny.png" id="1_jgjeh"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_q2x3v"]
+atlas = ExtResource("1_jgjeh")
+region = Rect2(0, 0, 37, 65)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_svi1a"]
+atlas = ExtResource("1_jgjeh")
+region = Rect2(37, 0, 37, 65)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_marwa"]
+atlas = ExtResource("1_jgjeh")
+region = Rect2(74, 0, 37, 65)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ksyjh"]
+atlas = ExtResource("1_jgjeh")
+region = Rect2(111, 0, 37, 65)
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_q2x3v")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_svi1a")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_marwa")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ksyjh")
+}],
+"loop": 1,
+"name": &"idle",
+"speed": 5.0
+}]

@@ -340,7 +340,7 @@ F $terrace 0 19 0 21 'a'                 # sol -> kuzgun yuvası
 F $terrace 9 21 9 21 'S'
 F $terrace 20 19 23 21 '#'
 F $terrace 24 17 38 21 '#'
-F $terrace 33 16 33 16 'Q'               # Elara'nın tacı
+F $terrace 33 16 33 16 'Q'               # Runa'nın tacı
 
 # --- Gölge Tahtı 48x24 (son boss) ---
 $throne = New-Room 48 24; Border $throne
@@ -348,7 +348,7 @@ F $throne 47 19 47 21 'a'                # sağ -> Lenny'nin dükkânının üst
 F $throne 7 19 11 19 '-'
 F $throne 35 19 39 19 '-'
 F $throne 12 20 12 20 'V'                # Morvath
-F $throne 24 13 24 13 'H'                # Elara'nın kafesi
+F $throne 24 13 24 13 'H'                # Runa'nın kafesi
 
 # --- Test alanı (gizli, sadece otomatik testler için) ---
 $pg = New-Room 90 27
@@ -393,7 +393,7 @@ $entries = @(
     (Room-Entry "sewer" "Su Yolları" "Vector2i(53, 48)" "Color(0.1, 0.18, 0.2)" '{"a": ["crypt", "c"], "b": ["dungeon", "a"]}' $sewer "`n`t`t`"style`": `"cave`",")
     (Room-Entry "dungeon" "Zindan" "Vector2i(103, 48)" "Color(0.22, 0.12, 0.12)" '{"a": ["sewer", "b"]}' $dun "`n`t`t`"style`": `"hall`",")
     (Room-Entry "warden_hall" "Muhafız Salonu" "Vector2i(148, 24)" "Color(0.2, 0.1, 0.26)" '{"a": ["cave", "b"], "b": ["crystal_gate", "a"]}' $arena "`n`t`t`"signs`": [[40, 11, `"Kristal Geçit`", Vector2(1, 0), `"warden`"]],`n`t`t`"style`": `"hall`",")
-    (Room-Entry "crystal_gate" "Kristal Geçit" "Vector2i(196, 14)" "Color(0.12, 0.2, 0.32)" '{"a": ["warden_hall", "b"], "b": ["echo_shaft", "a"]}' $gate "`n`t`t`"style`": `"crystal`",`n`t`t`"chapter`": 2,`n`t`t`"story`": [`"Soğuk bir rüzgâr... Morvath'ın izleri yerin altına, buzun içine iniyor.`", `"Duvara taze bir çizik atılmış: 'E.' Elara buradan geçmiş.`"],")
+    (Room-Entry "crystal_gate" "Kristal Geçit" "Vector2i(196, 14)" "Color(0.12, 0.2, 0.32)" '{"a": ["warden_hall", "b"], "b": ["echo_shaft", "a"]}' $gate "`n`t`t`"style`": `"crystal`",`n`t`t`"chapter`": 2,`n`t`t`"story`": [`"Soğuk bir rüzgâr... Morvath'ın izleri yerin altına, buzun içine iniyor.`", `"Duvara taze bir çizik atılmış: 'E.' Runa buradan geçmiş.`"],")
     (Room-Entry "echo_shaft" "Yankı Kuyusu" "Vector2i(240, 26)" "Color(0.12, 0.17, 0.32)" '{"a": ["crystal_gate", "b"], "b": ["howling_bridge", "a"], "c": ["frost_garden", "a"], "d": ["crystal_mine", "a"]}' $shaft "`n`t`t`"style`": `"crystal`",`n`t`t`"chapter`": 2,")
     (Room-Entry "frost_garden" "Buz Bahçesi" "Vector2i(196, 46)" "Color(0.14, 0.26, 0.32)" '{"a": ["echo_shaft", "c"]}' $frost "`n`t`t`"style`": `"crystal`",`n`t`t`"chapter`": 2,")
     (Room-Entry "howling_bridge" "Uğultulu Köprü" "Vector2i(270, 14)" "Color(0.18, 0.18, 0.34)" '{"a": ["echo_shaft", "b"]}' $bridge "`n`t`t`"style`": `"crystal`",`n`t`t`"chapter`": 2,")
@@ -421,7 +421,7 @@ extends RefCounted
 ##   K  anahtar parçası (bkz. Game.KEYS)               B  Gölge Muhafızı (boss)
 ##   G  Kristal Nöbetçi (kalkanlı)   E  Buz Gözü   L  Kırağı Sıçrayanı   I  düşen buz sarkıtı
 ##   N  Kristal Kuzgun (2. boss)     Q  hikâye eşyası
-##   M  tüccar (market)             V  Morvath (son boss)   H  Elara'nın kafesi
+##   M  tüccar (market)             V  Morvath (son boss)   H  Runa'nın kafesi
 ##   a-z  kapı: "doors" sözlüğünde hangi odanın hangi kapısına gittiği yazar
 ##   .  boşluk
 ##

@@ -1,0 +1,67 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/enemies/skull.png" id="1_lhw8e"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_qt1lv"]
+atlas = ExtResource("1_lhw8e")
+region = Rect2(0, 0, 48, 56)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_h8nws"]
+atlas = ExtResource("1_lhw8e")
+region = Rect2(48, 0, 48, 56)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ikuvb"]
+atlas = ExtResource("1_lhw8e")
+region = Rect2(96, 0, 48, 56)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_2psat"]
+atlas = ExtResource("1_lhw8e")
+region = Rect2(144, 0, 48, 56)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_di4ub"]
+atlas = ExtResource("1_lhw8e")
+region = Rect2(192, 0, 48, 56)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_rngyq"]
+atlas = ExtResource("1_lhw8e")
+region = Rect2(240, 0, 48, 56)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_4lce1"]
+atlas = ExtResource("1_lhw8e")
+region = Rect2(288, 0, 48, 56)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_xvvg7"]
+atlas = ExtResource("1_lhw8e")
+region = Rect2(336, 0, 48, 56)
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_qt1lv")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_h8nws")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ikuvb")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_2psat")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_di4ub")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_rngyq")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_4lce1")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_xvvg7")
+}],
+"loop": 1,
+"name": &"idle",
+"speed": 10.0
+}]
