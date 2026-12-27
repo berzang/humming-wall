@@ -19,7 +19,6 @@ const DummyScript := preload("res://scripts/world/training_dummy.gd")
 const TutorialScript := preload("res://scripts/world/tutorial.gd")
 const RavenScript := preload("res://scripts/enemies/raven.gd")
 const GuardScript := preload("res://scripts/enemies/guard.gd")
-const LeaperScript := preload("res://scripts/enemies/leaper.gd")
 const IceEyeScript := preload("res://scripts/enemies/ice_eye.gd")
 const IcicleScript := preload("res://scripts/enemies/icicle.gd")
 const StoryItemScript := preload("res://scripts/pickups/story_item.gd")
@@ -231,6 +230,8 @@ func _ready() -> void:
 func _place_moment(moment: Node2D, entry: Array) -> void:
 	var x: int = entry[0]
 	var y := 1
+	while y < h - 1 and is_solid(cell(x, y)):
+		y += 1  # a thick ceiling
 	while y < h - 1 and not is_solid(cell(x, y)):
 		y += 1
 	moment.width = entry[1] * TILE
@@ -431,7 +432,7 @@ func _scan_cells() -> void:
 		for x in w:
 			var c := cell(x, y)
 			var center := Vector2(x * TILE + TILE * 0.5, y * TILE + TILE * 0.5)
-			if c in ["C", "F", "R", "A", "Y", "G", "L", "E"] and Game.visited.has(data.get("quiet_after", "-")):
+			if c in ["C", "F", "R", "A", "Y", "G", "E"] and Game.visited.has(data.get("quiet_after", "-")):
 				continue  # the monsters have left this place
 			match c:
 				"P":
@@ -469,8 +470,6 @@ func _scan_cells() -> void:
 						_spawn(piece, center)
 				"G":
 					_spawn(GuardScript.new(), center)
-				"L":
-					_spawn(LeaperScript.new(), center)
 				"E":
 					_spawn(IceEyeScript.new(), center)
 				"I":

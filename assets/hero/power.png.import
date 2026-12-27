@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ck6sk0ulialbl"
-path="res://.godot/imported/hound_run.png-513f6967e40ac3a4c0d472b7204bc993.ctex"
+uid="uid://ss4sm78fuey3"
+path="res://.godot/imported/power.png-a18cc0424be69a8e1d2b306e51d96733.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/enemies/hound_run.png"
-dest_files=["res://.godot/imported/hound_run.png-513f6967e40ac3a4c0d472b7204bc993.ctex"]
+source_file="res://assets/hero/power.png"
+dest_files=["res://.godot/imported/power.png-a18cc0424be69a8e1d2b306e51d96733.ctex"]
 
 [params]
 

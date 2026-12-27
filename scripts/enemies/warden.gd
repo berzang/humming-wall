@@ -3,9 +3,11 @@ extends Enemy
 ##   Scythe combo : close range. Raises the scythe, then cuts; from phase 2 a second cut follows.
 ##   Reaping leap : jumps on the player, the landing sends a shockwave to both sides.
 ##   Ghost charge : flies across the hall. Hitting the wall stuns him: the best time to attack.
+##                  It passes under the high boards. It is always his first attack, so the player learns it.
 ##   Shadow burst : gathers power, then spikes burst out around him. Punishes standing too close.
 ##   Shadow rain  : (phase 2) orbs fall where the marks appear.
 ##   Spirits      : (phase 2) summons small spirits that chase the player.
+## A lamp that falls on him stuns him too (three hang in his court, an arrow cuts the rope).
 ## Phase 2 starts at 65% health, phase 3 at 30%: faster, and attacks follow each other without a rest.
 
 const ShockwaveScript := preload("res://scripts/enemies/shockwave.gd")
@@ -19,7 +21,7 @@ const BOSS_SUBTITLE := "He chooses who goes to the wall"
 const GRAVITY := 900.0
 const LEAP_UP := 430.0
 const TRIGGER_X := 9 * 16.0  ## The fight starts when the player passes this x
-const HALF_HEIGHT := 34.0
+const HALF_HEIGHT := 30.0    ## Lower than the boards (64 pixels), so the charge passes under them
 const SPRITE_SCALE := 2.0
 const MAX_SPIRITS := 3
 const MIN_SLASH_WARNING := 0.42  ## A running player needs 0.4 s to leave the reach of the scythe
@@ -46,6 +48,7 @@ enum S { SLEEP, ROAR, IDLE, WALK, LEAP_WINDUP, LEAP, RECOVER, CHARGE_WINDUP, CHA
 
 @export_group("Openings (seconds)")
 @export var stun_time := 1.6
+@export var lamp_stun_time := 2.2    ## After a lamp fell on him
 @export var rest_time := 0.43
 @export var stun_damage_bonus := 1   ## Extra damage taken while stunned
 
@@ -55,6 +58,7 @@ var _face := -1.0
 var _phase := 1
 var _was_airborne := false
 var _last_attack := ""
+var _first := true        ## The first attack is the charge
 var _orbs_next := false   ## Phase 2 always opens with the shadow rain
 var _combo_left := 0      ## Cuts left in the current combo
 var _hit_done := false    ## One cut hurts only once
@@ -62,10 +66,12 @@ var _sprite: AnimatedSprite2D
 var _material: ShaderMaterial
 var _aura: PointLight2D
 var _ghost_timer := 0.0
+var _cracks := 0
+var _taught := {}
 
 
 func _init() -> void:
-	max_hp = 44
+	max_hp = 40
 	contact_damage = 1
 	gold_drop = 0  # the reward comes from the death scene
 	knockback_strength = 0.0
@@ -157,7 +163,7 @@ func _physics_process(delta: float) -> void:
 			_trail(delta)
 			if velocity.y < 0.0 or not is_on_floor():
 				_was_airborne = true
-			elif _was_airborne:
+			elif _was_airborne and not _on_boards():
 				_slam()
 		S.RECOVER:
 			velocity.x = move_toward(velocity.x, 0.0, 900.0 * delta)
@@ -177,9 +183,12 @@ func _physics_process(delta: float) -> void:
 			velocity.x = move_toward(velocity.x, 0.0, 300.0 * delta)
 			if _timer <= 0.0:
 				_go(S.IDLE, 0.3)
+			_teach("lamp", Lang.t("%s: shoot the rope of a lamp when he stands under it.") % InputSetup.prompt("bow"))
 		S.DYING:
 			velocity = Vector2.ZERO
 	move_and_slide()
+	if is_on_floor() and _on_boards():
+		position.y += 3.0  # he is too heavy for the boards and falls through
 	_update_sprite()
 
 
@@ -225,14 +234,17 @@ func _choose_attack(player: Node2D) -> void:
 	if _distance(player) < 100.0:
 		options.append_array(["slash", "slash", "burst"])
 	else:
-		options.append("walk")
+		options.append_array(["walk", "charge"])
 	if _phase >= 2:
 		options.append("orbs")
 		if get_tree().get_nodes_in_group("spirit").size() == 0:
 			options.append("summon")
 	var fresh := options.filter(func(o: String) -> bool: return o != _last_attack)
 	var pick: String = fresh.pick_random()
-	if _orbs_next:
+	if _first:
+		_first = false
+		pick = "charge"
+	elif _orbs_next:
 		_orbs_next = false
 		pick = "orbs"
 	_last_attack = pick
@@ -246,7 +258,11 @@ func _choose_attack(player: Node2D) -> void:
 		"leap":
 			_go(S.LEAP_WINDUP, leap_warning / _speed())
 		"charge":
-			_go(S.CHARGE_WINDUP, charge_warning / _speed())
+			var warning := charge_warning / _speed()
+			if not _taught.has("charge"):
+				warning += 0.6  # the first one is slow: time to read and to jump
+			_teach("charge", Lang.t("%s: up on the boards! His charge passes under them.") % InputSetup.prompt("jump"))
+			_go(S.CHARGE_WINDUP, warning)
 		"walk":
 			_go(S.WALK, 1.2)
 		"orbs":
@@ -323,7 +339,67 @@ func _crash() -> void:
 	velocity.x = -_face * 60.0
 	Sound.play("slam")
 	_shake(6.0, 0.35)
-	_go(S.STUNNED, stun_time / _speed())
+	_crack(position.x + _face * 17.0, _face)
+	_teach("dazed", "He is dazed. Now strike!")
+	_go(S.STUNNED, stun_time)
+
+
+## Short advice, each one once per fight.
+func _teach(id: String, text: String) -> void:
+	if _taught.has(id):
+		return
+	_taught[id] = true
+	get_tree().call_group("hud", "show_toast", text, 2.6)
+
+
+## A lamp on his head.
+func crushed() -> void:
+	if not _alive or _state in [S.SLEEP, S.ROAR, S.DYING]:
+		return
+	velocity.x = 0.0
+	_combo_left = 0
+	_shake(6.0, 0.35)
+	_go(S.STUNNED, lamp_stun_time)
+
+
+## Is he standing on boards only? Real ground carries him.
+func _on_boards() -> bool:
+	var room := get_parent() as Room
+	if room == null:
+		return false
+	var row := int((position.y + 24.0) / 16.0)
+	var boards := false
+	for dx: float in [-16.0, 0.0, 16.0]:
+		var c := room.cell(int((position.x + dx) / 16.0), row)
+		if Room.is_solid(c):
+			return false
+		boards = boards or c == "-"
+	return boards
+
+
+func is_solid() -> bool:
+	return super() and not _state in [S.SLEEP, S.ROAR, S.LEAP, S.CHARGE, S.DYING]
+
+
+## Broken stone where he ran into the wall. It stays, and shows the player what the walls are good for.
+func _crack(x: float, side: float) -> void:
+	var scar := Node2D.new()
+	scar.position = Vector2(x, position.y + 20.0)
+	scar.z_index = 1
+	var mark := _cracks
+	_cracks += 1
+	scar.draw.connect(func() -> void:
+		for i in 7:
+			var size := Vector2(2 + int(Art.hash01(i, mark, 1) * 3) * 2, 2 + int(Art.hash01(i, mark, 2) * 2) * 2)
+			var at := Vector2(-side * roundf(Art.hash01(i, mark, 3) * 22.0), -size.y)
+			scar.draw_rect(Rect2(at, size), Color(0.3, 0.3, 0.27) if i % 2 else Color(0.2, 0.21, 0.2))
+			scar.draw_rect(Rect2(at, Vector2(size.x, 1)), Color(0.46, 0.45, 0.38)))
+	get_parent().add_child(scar)
+	var dust := _death_burst()
+	dust.position = Vector2(x, position.y - 10.0)
+	dust.color = Color(0.5, 0.48, 0.42)
+	dust.gravity = Vector2(0, 260)
+	get_parent().call_deferred("add_child", dust)
 
 
 func _rain_orbs(player: Node2D) -> void:
@@ -482,8 +558,10 @@ func _update_sprite() -> void:
 	_material.set_shader_parameter("flash", 1.0 if _flash > 0.0 else blink)
 	_sprite.position.y = 20.0 + sin(_t * 2.5) * 2.0
 	_sprite.rotation = 0.0
-	if _state == S.CHARGE:
-		_sprite.rotation = _face * 0.3
+	_sprite.position.x = 0.0
+	if _state == S.CHARGE:  # he lies flat in the air, so the picture passes under the boards too
+		_sprite.rotation = _face * 1.5
+		_sprite.position += Vector2(-_face * 48.0, 4.0)
 	elif _state == S.STUNNED:
 		_sprite.rotation = -_face * 0.18 + sin(_t * 12.0) * 0.04
 

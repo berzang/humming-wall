@@ -17,6 +17,9 @@ const RIDE_LOOK_AHEAD := 150.0  ## On the horse the camera shows more of the roa
 const FLAME_TIME := 10.0        ## Seconds until the carried flame goes out
 const Brazier := preload("res://scripts/world/brazier.gd")
 const BOW_HAND := Vector2(0, -14)  ## Where arrows start when he aims freely
+const BODY := Vector2(10, 22)
+const TOUCH := 3.0               ## Pixels a body may reach into an enemy
+const PUSH_SPEED := 360.0
 const LAYER_WORLD := 1
 const LAYER_PLAYER := 2
 const LAYER_ENEMY := 4
@@ -49,6 +52,11 @@ const LAYER_HAZARD := 16
 @export var attack_buffer_time := 0.12 ## Biraz erken basılan saldırıyı hatırla (hızlı basınca vuruş kaybolmasın)
 @export var pogo_velocity := -320.0   ## Havada aşağı vurunca zıplama hızı
 @export var recoil_speed := 55.0     ## Yana vurunca geri sekme
+
+@export_group("Strong Strike")
+@export var power_time := 0.55       ## Hold the sword key this long, then let go
+@export var power_factor := 3        ## Damage compared with a normal stroke
+@export var power_walk := 0.4        ## He walks slowly while he gathers strength
 
 @export_group("Bow")
 @export var arrow_speed := 400.0
@@ -103,6 +111,10 @@ var _glint_pending := false  ## Dokunulmazlık bitince küçük parıltı göste
 var _fall_speed := 0.0
 var _step_timer := 0.0
 var _slash_left := 0.0
+var _power := 0.0             ## How long the sword key has been held
+var _power_armed := false     ## The key was pressed in this fight, not in a menu or before he was hurt
+var _strong := false          ## The stroke that is under way is a strong one
+var _power_light: PointLight2D
 var _slash_dir := Vector2.RIGHT
 var _slash_hits: Dictionary = {}
 var _slash: Area2D
@@ -153,6 +165,9 @@ func _ready() -> void:
 	collision_mask = LAYER_WORLD
 	_build_attack_area()
 	_build_hurtbox()
+	_power_light = Art.make_light(Color(1.0, 0.78, 0.4), 90.0, 0.0)
+	_power_light.position = Vector2(-14, 6)
+	add_child(_power_light)
 	camera.zoom = Vector2.ONE  # pixel art tam katlarla büyüsün, oda daha geniş görünsün
 	# Şövalyenin etrafındaki yumuşak ışık (karanlık odalarda yolu aydınlatır)
 	var glow := Art.make_light(Color(1.0, 0.93, 0.82), 170.0, 0.55)  # zırh detayı kaybolmasın diye yumuşak
@@ -259,7 +274,9 @@ func _physics_process(delta: float) -> void:
 		accel = ground_accel if dir != 0.0 else ground_decel
 	else:
 		accel = air_accel if dir != 0.0 else air_decel
-	velocity.x = move_toward(velocity.x, dir * run_speed, accel * delta)
+	_update_power(delta, can_control)
+	var speed := run_speed * (power_walk if _gathers() and on_floor else 1.0)
+	velocity.x = move_toward(velocity.x, dir * speed, accel * delta)
 	if dir != 0.0:
 		facing = 1 if dir > 0.0 else -1
 
@@ -334,6 +351,7 @@ func _physics_process(delta: float) -> void:
 			if enemy and enemy.is_alive():
 				take_damage(enemy.contact_damage, enemy.global_position)
 				break
+	_keep_apart(delta)
 
 	# --- Görsel ---
 	if is_on_floor() and not _was_on_floor and _fall_speed > 120.0:
@@ -768,6 +786,7 @@ func _update_visual(delta: float) -> void:
 	_figure.dashing = _dash_left > 0.0
 	_figure.on_wall = _wall_side != 0.0
 	_figure.aim = Figure.aim_pose(_aim_dir)
+	_figure.power = 0 if not _gathers() else (2 if _power >= power_time else 1)
 	_figure.block = 0 if not blocking else (2 if _block_hit > 0.0 else 1)
 	var overlay := aiming or blocking or guard < guard_max or _guard_shown > 0.0
 	if overlay or _overlay:  # once more after the last frame, so nothing stays on the screen
@@ -824,12 +843,41 @@ func _build_hurtbox() -> void:
 	add_child(_hurtbox)
 
 
-func _start_slash() -> void:
+## Keep the sword key pressed after a stroke: he gathers strength. Let go when the blade shines: a strong strike.
+## A hit, the bow or the block end it. The dash does not.
+func _update_power(delta: float, can_control: bool) -> void:
+	if not can_control or aiming or blocking or _wall_side != 0.0:
+		_power = 0.0
+		_power_armed = false
+	elif Input.is_action_pressed("attack"):
+		_power_armed = _power_armed or Input.is_action_just_pressed("attack")
+		if _power_armed:
+			var before := _power
+			_power += delta
+			if before < power_time and _power >= power_time:
+				_spawn_glint(Vector2(-facing * 26, -4))
+				Sound.play("guard")
+	else:
+		if _power >= power_time:
+			_start_slash(true)
+		_power = 0.0
+		_power_armed = false
+	_power_light.position.x = -facing * 18.0
+	_power_light.energy = 0.0 if not _gathers() else (1.3 if _power >= power_time else 0.5 * _power / power_time)
+
+
+## A short press is only a stroke; after this moment he visibly gathers strength.
+func _gathers() -> bool:
+	return _power > 0.24
+
+
+func _start_slash(strong := false) -> void:
+	_strong = strong
 	aiming = false
 	_stop_block()
 	_shot_left = 0.0
-	_attack_cd = attack_cooldown
-	_slash_left = attack_active_time
+	_attack_cd = attack_cooldown * (1.8 if strong else 1.0)
+	_slash_left = attack_active_time * (1.5 if strong else 1.0)
 	_slash_hits.clear()
 	if Input.is_action_pressed("move_up"):
 		_slash_dir = Vector2.UP
@@ -838,7 +886,7 @@ func _start_slash() -> void:
 	else:
 		_slash_dir = Vector2(facing, 0)
 
-	var reach := Game.sword_reach()
+	var reach := Game.sword_reach() * (1.35 if strong else 1.0)
 	var shape := _slash_shape.shape as RectangleShape2D
 	if _slash_dir.y == 0.0:
 		shape.size = Vector2(40 * reach, 30)  # animasyondaki kılıç izi kadar
@@ -850,6 +898,9 @@ func _start_slash() -> void:
 		shape.size = Vector2(24, 26 * reach)
 		_slash_shape.position = Vector2(0, _slash_dir.y * (11 + 13 * reach))
 	_slash_shape.disabled = false
+	if strong and _slash_dir.y == 0.0:
+		velocity.x = facing * 190.0  # a step into the strike
+		_shake(2.5, 0.15)
 	if _slash_dir.y != 0.0 or reach > 1.0 or riding:
 		_spawn_slash_fx(reach)  # yan vuruşun izi zaten animasyonda; uzun kılıç ek iz bırakır
 	_figure.swing(0 if _slash_dir.y == 0.0 else (1 if _slash_dir.y < 0.0 else 2))  # hep aynı yönde
@@ -867,7 +918,10 @@ func _check_slash_hits() -> void:
 		var id := body.get_instance_id()
 		if body.has_method("take_hit") and not _slash_hits.has(id):
 			_slash_hits[id] = true
-			body.call("take_hit", Game.sword_damage(), _slash_dir)
+			if _strong and body is Enemy:
+				body.power_hit(Game.sword_damage() * power_factor, _slash_dir)
+			else:
+				body.call("take_hit", Game.sword_damage(), _slash_dir)
 			if body is Enemy:
 				Game.add_arrows(1)  # sword and bow feed each other
 			_on_slash_connected(true)
@@ -888,8 +942,10 @@ func _on_slash_connected(hit_something_alive: bool) -> void:
 	elif _slash_dir.y == 0.0 and not riding:  # a horse does not stop because of a sword
 		velocity.x = -facing * recoil_speed
 	if hit_something_alive:
-		_hitstop(0.04)
-		Sound.play("hit")
+		_hitstop(0.09 if _strong else 0.04)
+		Sound.play("slam" if _strong else "hit")
+		if _strong:
+			_shake(5.0, 0.2)
 
 
 func _spawn_slash_fx(reach: float) -> void:
@@ -900,10 +956,12 @@ func _spawn_slash_fx(reach: float) -> void:
 	var outer := 34.0 * reach
 	var inner := 24.0 * reach
 	var dir := _slash_dir
+	var glow := Color(1.0, 0.72, 0.3) if _strong else Color(0.7, 0.9, 1.0)
+	var trail := Color(1.0, 0.86, 0.5) if _strong else Color(0.92, 0.97, 1.0)
 	fx.draw.connect(func() -> void:
 		# Üç katmanlı hilal: dış parıltı, ana iz, parlak çekirdek
-		var layers := [[outer + 4.0, inner - 2.0, 1.35, Color(0.7, 0.9, 1.0, 0.22)],
-				[outer, inner, 1.2, Color(0.92, 0.97, 1.0, 0.85)],
+		var layers := [[outer + 4.0, inner - 2.0, 1.35, Color(glow, 0.22)],
+				[outer, inner, 1.2, Color(trail, 0.85)],
 				[outer - 1.5, outer - 7.0, 1.0, Color(1, 1, 1, 1)]]
 		for l: Array in layers:
 			var pts := PackedVector2Array()
@@ -916,7 +974,7 @@ func _spawn_slash_fx(reach: float) -> void:
 			fx.draw_colored_polygon(pts, l[3])
 	)
 	fx.queue_redraw()
-	var flash := Art.make_light(Color(0.75, 0.9, 1.0), 60.0, 1.2)
+	var flash := Art.make_light(glow, 110.0 if _strong else 60.0, 1.2)
 	flash.position = dir * 18.0
 	fx.add_child(flash)
 	var t := fx.create_tween().set_parallel()
@@ -926,11 +984,43 @@ func _spawn_slash_fx(reach: float) -> void:
 	t.chain().tween_callback(fx.queue_free)
 
 
+func _shake(strength: float, seconds: float) -> void:
+	get_tree().call_group("world", "shake", strength, seconds)
+
+
 ## Vuruş anında oyunu bir anlığına yavaşlatır: darbeye ağırlık verir.
 func _hitstop(duration: float) -> void:
 	Engine.time_scale = 0.05
 	var timer := get_tree().create_timer(duration, true, false, true)
 	timer.timeout.connect(Callable(Engine, "set").bind("time_scale", 1.0))
+
+
+# ------------------------------------------------------------------ Bodies
+
+## Nobody walks through anybody. If the player and an enemy overlap, each one gives back its own step.
+## They still touch by a few pixels (TOUCH), so running into an enemy hurts. The Shadow Dash goes through.
+func _keep_apart(delta: float) -> void:
+	if _dash_left > 0.0 or riding or _dead:
+		return
+	for node in get_tree().get_nodes_in_group("enemy"):
+		var enemy := node as Enemy
+		if enemy == null or not enemy.is_solid():
+			continue
+		var me := Rect2(global_position - BODY * 0.5, BODY)
+		var other := enemy.body_box()
+		var overlap := me.intersection(other)
+		if overlap.size.x <= TOUCH or overlap.size.y < 4.0:
+			continue
+		var side := signf(me.get_center().x - other.get_center().x)
+		if side == 0.0:
+			side = -facing
+		var step := minf(overlap.size.x - TOUCH, PUSH_SPEED * delta)
+		var mine := step
+		if not enemy.is_in_group("boss"):  # a boss never gives way
+			mine = minf(step, maxf(-velocity.x * side, 0.0) * delta)
+			if enemy.move_and_collide(Vector2(-side * (step - mine), 0)):
+				mine = step  # it stands at a wall
+		move_and_collide(Vector2(side * mine, 0))
 
 
 # ------------------------------------------------------------------ Hasar ve ölüm

@@ -372,3 +372,8 @@ func _draw() -> void:
 		for i in 3:
 			var y := -14.0 + i * 11.0
 			draw_line(Vector2(_face * 8.0, y - 6.0), Vector2(_face * claw_range, y + 6.0), Color(1.0, 0.4, 0.5, _claw_fx * 5.0), 2.5)
+
+
+## It flies: nothing to run into.
+func is_solid() -> bool:
+	return false

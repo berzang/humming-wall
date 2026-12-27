@@ -67,3 +67,8 @@ func vanish() -> void:
 	_alive = false
 	set_deferred("collision_layer", 0)
 	_sprite.play("death")
+
+
+## It floats through everything.
+func is_solid() -> bool:
+	return false

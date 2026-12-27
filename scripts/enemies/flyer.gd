@@ -119,3 +119,8 @@ func take_hit(damage: int, dir: Vector2) -> void:
 	if _alive and hp == 1:
 		_state = S.FLEE
 		_timer = stats.flee_time
+
+
+## The bite goes through the player, otherwise he can push it away.
+func is_solid() -> bool:
+	return super() and _state != S.BITE

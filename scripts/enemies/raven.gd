@@ -279,3 +279,8 @@ func _process(_delta: float) -> void:
 	_anim.rotation = tilt * _face
 	_anim.speed_scale = 1.6 if _phase == 2 else 1.0
 	_update_anim(_face, 1.0 if _state in [S.DIVE_WINDUP, S.FEATHER, S.SLAM_FOLLOW] else 0.0)
+
+
+## Only while she is stuck in the floor. In the air she flies over the player.
+func is_solid() -> bool:
+	return super() and _state == S.STUCK

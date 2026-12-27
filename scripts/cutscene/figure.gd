@@ -71,6 +71,7 @@ const AIMS := [-68, -45, -22, 0, 22, 45, 68, 90]  ## Degrees of the bow poses (t
 var bow := 0       ## 0 no bow, 1 drawing it, 2 the arrow has just left
 var aim := 0       ## One of AIMS
 var block := 0     ## 0 no, 1 sword held up, 2 a hit has just landed on it
+var power := 0     ## The strong strike: 0 no, 1 gathering, 2 ready
 var pose := ""     ## Set by bosses: plays exactly this animation
 var look := ""     ## Runa: "glove_" hides the mark on her arm, "blue_" the crystal has come back, "bare_" just freed, "" with flowers
 var _sprite: AnimatedSprite2D
@@ -111,6 +112,8 @@ func _hero_animation() -> StringName:
 		return StringName("%s_%d" % ["aim" if bow == 1 else "shoot", aim])
 	if block > 0:
 		return &"block" if block == 1 else &"block_hit"
+	if power > 0 and not airborne:
+		return StringName(("power" if power == 1 else "power_ready") + ("_walk" if walking else ""))
 	if airborne:
 		if vertical < 0.0:
 			return &"jump"

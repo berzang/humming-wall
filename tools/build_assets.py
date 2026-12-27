@@ -502,10 +502,6 @@ def people_and_monsters():
     load(extra, "Skeleton", "Sword_sprite.png").save(os.path.join(OUT, "bosses", "sword.png"))
 
     ice = ((8, 14, 34), (58, 104, 168), (226, 246, 255))
-    hound = os.path.join(PATREON, "Hell-Hound-Files", "PNG")
-    for f, w, h in [("run", 67, 32), ("jump", 65, 48), ("walk", 64, 32)]:
-        im = strip(load(hound, "hell-hound-%s.png" % f), (w, h), (68, 48), (0, 48 - h), True)
-        duotone(im, *ice).save(os.path.join(OUT, "enemies", "hound_%s.png" % f))
     skull = load(PATREON, "Fire-Skull-Files", "PNG", "fire-skull.png")
     skull = duotone(skull.resize((skull.width // 2, skull.height // 2), Image.NEAREST), *ice)
     strip(skull, (48, 56), (48, 56), (0, 0), True).save(os.path.join(OUT, "enemies", "skull.png"))

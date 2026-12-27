@@ -4,7 +4,7 @@
 |---|---|---|---|
 | Castle tiles and background | GothicVania Patreon Collection (Old Dark Castle) | Luis Zuno, @ansimuz | Public domain (license file in the pack) |
 | Courtyard tiles, sky, trees, graves | GothicVania Cemetery | Luis Zuno, @ansimuz | CC0 (license file in the pack) |
-| Hounds, skulls, Ember, Beacon Keeper, Raven, echoes | GothicVania Patreon Collection | Luis Zuno, @ansimuz | Public domain (license file in the pack) |
+| Skulls, Ember, Beacon Keeper, Raven, echoes | GothicVania Patreon Collection | Luis Zuno, @ansimuz | Public domain (license file in the pack) |
 | Old town, its people | GothicVania Town | Luis Zuno, @ansimuz | CC0 (license file in the pack) |
 | Chapel, crystal halls, burning ghoul, cultist | GothicVania Church | Luis Zuno, @ansimuz | Public domain (license file in the pack) |
 | Cave background | GothicVania Swamp | Luis Zuno, @ansimuz | CC0 (license file in the pack) |

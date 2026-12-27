@@ -3,6 +3,7 @@ extends Node2D
 
 const DAMAGE := 4
 const REACH := Vector2(44, 30)
+const LONGEST_ROPE := 200.0
 
 var _vy := 0.0
 var _falling := false
@@ -19,8 +20,10 @@ func _ready() -> void:
 	var room := get_parent() as Room
 	if room and room.open_sky():
 		_light.energy = 0.45  # the sky behind it would glow
-	while room and not Room.is_solid(room.cell(int(position.x / 16.0), int((position.y - _rope) / 16.0))) and _rope < 120.0:
+	while room and not Room.is_solid(room.cell(int(position.x / 16.0), int((position.y - _rope) / 16.0))) and _rope < LONGEST_ROPE:
 		_rope += 4.0
+	if _rope >= LONGEST_ROPE:
+		_rope = 120.0  # no ceiling up there
 
 
 ## Is this worth an arrow now? (the bow aims by itself, player.gd)
@@ -65,6 +68,7 @@ func _strike() -> void:
 		if not _struck.has(enemy.get_instance_id()) and enemy is Enemy and area.grow(6.0).has_point(enemy.global_position):
 			_struck[enemy.get_instance_id()] = true
 			enemy.take_hit(DAMAGE, Vector2.DOWN)
+			enemy.crushed()
 	var player := get_tree().get_first_node_in_group("player") as Player
 	if player and area.has_point(player.global_position):
 		player.take_damage(1, global_position, false)

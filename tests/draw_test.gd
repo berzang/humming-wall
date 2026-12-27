@@ -25,7 +25,7 @@ func _initialize() -> void:
 				_figs.append(f)
 				i += 1
 	for k in 6:
-		for path in ["crawler", "flyer", "spitter", "guard", "leaper", "ice_eye", "raven", "warden", "shieldbearer", "beacon_keeper", "ghoul", "cultist"]:
+		for path in ["crawler", "flyer", "spitter", "guard", "ice_eye", "raven", "warden", "shieldbearer", "beacon_keeper", "ghoul", "cultist"]:
 			var e: Node2D = load("res://scripts/enemies/%s.gd" % path).new()
 			e.position = Vector2(30 + k * 90, 300)
 			holder.add_child(e)

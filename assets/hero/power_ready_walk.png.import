@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cstpyiyw43vor"
-path="res://.godot/imported/hound_walk.png-6d2eede715ae1709b4014df00e08984a.ctex"
+uid="uid://ynugbjm0xu"
+path="res://.godot/imported/power_ready_walk.png-fc1218a66c792c8c9de305cf91778192.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/enemies/hound_walk.png"
-dest_files=["res://.godot/imported/hound_walk.png-6d2eede715ae1709b4014df00e08984a.ctex"]
+source_file="res://assets/hero/power_ready_walk.png"
+dest_files=["res://.godot/imported/power_ready_walk.png-fc1218a66c792c8c9de305cf91778192.ctex"]
 
 [params]
 

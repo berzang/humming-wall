@@ -632,3 +632,8 @@ func _draw() -> void:
 		for i in 6:
 			var a := _t * 5.0 + i * TAU / 6.0
 			draw_rect(Rect2(Vector2(cos(a) * 20.0, -92.0 + sin(a) * 6.0).round(), Vector2(4, 4)), Color(1, 0.9, 0.5))
+
+
+## Only while he stands. His rushes and the wheel go through the player.
+func is_solid() -> bool:
+	return super() and not _wheel and (_state == S.STAGGER or _target == Vector2.INF or position.distance_to(_target) < 2.0)

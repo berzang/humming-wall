@@ -102,6 +102,25 @@ func is_alive() -> bool:
 	return _alive
 
 
+## Can the player not walk through it now? Fast attacks of bosses pass through him (see player.gd, _keep_apart).
+func is_solid() -> bool:
+	return _alive and collision_layer & LAYER_ENEMY != 0
+
+
+## The body in room coordinates.
+func body_box() -> Rect2:
+	for child in get_children():
+		if child is CollisionShape2D and child.shape:
+			var box: Rect2 = child.shape.get_rect()
+			return Rect2(child.global_position + box.position, box.size)
+	return Rect2(global_position, Vector2.ZERO)
+
+
+## A heavy lamp fell on it (chandelier.gd). Some enemies are dazed by that.
+func crushed() -> void:
+	pass
+
+
 func take_hit(damage: int, dir: Vector2) -> void:
 	if not _alive:
 		return
@@ -111,6 +130,12 @@ func take_hit(damage: int, dir: Vector2) -> void:
 	_knock = dir.normalized() * knockback_strength
 	if hp <= 0:
 		_die()
+
+
+## The strong strike of the player (player.gd, _update_power): it throws the enemy further back.
+func power_hit(damage: int, dir: Vector2) -> void:
+	take_hit(damage, dir)
+	_knock *= 1.6
 
 
 ## A perfect block: the attack is broken and the enemy stands stunned. Bosses only lose a step.

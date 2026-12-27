@@ -6,7 +6,7 @@ sleeves become bare arms. The bow poses, the stroke downwards and the things on 
 import math
 import os
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 AIMS = [-68, -45, -22, 0, 22, 45, 68, 90]   # degrees of the bow poses, also in figure.gd
 SIZE = (120, 80)          # every frame has this size, the feet are at (55, 80)
@@ -420,6 +420,51 @@ def build(packs):
 def save(packs, folder):
     os.makedirs(folder, exist_ok=True)
     for name, frames in build(packs).items():
+        sheet = Image.new("RGBA", (SIZE[0] * len(frames), SIZE[1]))
+        for i, f in enumerate(frames):
+            sheet.paste(f, (i * SIZE[0], 0))
+        sheet.save(os.path.join(folder, name + ".png"))
+    power(folder)
+
+
+def power(folder):
+    """The strong strike: sword held low behind him, steel while he gathers, golden when it is ready. Made from the
+    finished sheets (attack_2 and run), so it can be repeated without the packs."""
+    pose = Image.open(os.path.join(folder, "attack_2.png")).convert("RGBA").crop((240, 0, 360, 80))
+    run = Image.open(os.path.join(folder, "run.png")).convert("RGBA")
+    steel = {(214, 216, 222), (140, 144, 164), (96, 98, 120)}
+    px = pose.load()
+    for y in range(60, 80):  # the wide smear of the old blade goes away
+        for x in range(120):
+            if px[x, y][:3] in steel or (px[x, y][:3] == (26, 14, 19) and x < 42 and y > 63):
+                px[x, y] = (66, 56, 66, 255) if x > 45 and y > 65 else (0, 0, 0, 0)
+    legs = 67
+
+    def frame(under, edge, core):
+        im = Image.new("RGBA", SIZE)
+        if under is None:
+            im.alpha_composite(pose)
+        else:
+            im.alpha_composite(under.crop((0, legs, 120, 80)), (0, legs))
+            im.alpha_composite(pose.crop((0, 0, 120, legs)))
+        blade = Image.new("RGBA", SIZE)
+        d = ImageDraw.Draw(blade)
+        d.line([(41, 63), (25, 77)], fill=(26, 14, 19, 255), width=5)
+        d.line([(41, 63), (26, 76)], fill=edge, width=3)
+        d.line([(41, 62), (26, 75)], fill=core, width=1)
+        d.line([(38, 60), (44, 66)], fill=(122, 80, 40, 255), width=2)  # the guard of the sword
+        im.alpha_composite(blade)
+        return im
+
+    grey, white = (178, 182, 196, 255), (252, 250, 242, 255)
+    gold, amber, light = (255, 206, 96, 255), (255, 168, 60, 255), (255, 250, 214, 255)
+    walk = [run.crop((i * 120, 0, i * 120 + 120, 80)) for i in range(10)]
+    sheets = {
+        "power": [frame(None, grey, white)], "power_walk": [frame(w, grey, white) for w in walk],
+        "power_ready": [frame(None, gold, light), frame(None, amber, light)],
+        "power_ready_walk": [frame(w, gold if i % 2 else amber, light) for i, w in enumerate(walk)],
+    }
+    for name, frames in sheets.items():
         sheet = Image.new("RGBA", (SIZE[0] * len(frames), SIZE[1]))
         for i, f in enumerate(frames):
             sheet.paste(f, (i * SIZE[0], 0))

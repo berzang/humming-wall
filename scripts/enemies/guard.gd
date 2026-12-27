@@ -59,6 +59,16 @@ func take_hit(damage: int, dir: Vector2) -> void:
 	super(damage, dir)
 
 
+## A strong strike breaks through the shield: the shield goes down and he stands open.
+func power_hit(damage: int, dir: Vector2) -> void:
+	if shield_up():
+		_spark()
+		_blocked_hits = 0
+		_state = S.OPEN
+		_timer = 1.5
+	super(damage, dir)
+
+
 func _physics_process(delta: float) -> void:
 	_tick(delta)
 	if not _alive:
