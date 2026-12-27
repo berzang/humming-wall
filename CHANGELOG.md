@@ -2,6 +2,18 @@
 
 What changed from version to version. How to play: [README.md](README.md).
 
+## 1.2 (27 December 2026)
+
+Small defects found by playing.
+
+### Fixed
+- The Shadow Dash comes out behind an enemy, unless a wall is in the way. Before, a dash that ended inside one hurt the player.
+- A dash back through a door right after entering no longer leaves the room through the wall.
+- The Warden answers a player who rests on the boards or on the ledge at the door in his first phase, too.
+- The glow of the strong strike goes out when Aren falls or mounts the horse.
+- The line under the name of a boss no longer overlaps tips or stays in the next room.
+- The controls menu mentions the strong strike.
+
 ## 1.1 (27 December 2026)
 
 Changes after the first complete play test.
