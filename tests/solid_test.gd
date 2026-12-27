@@ -44,6 +44,7 @@ func _run() -> void:
 	_check(player.global_position.x > enemy.global_position.x, "the dash goes through a guard")
 	enemy.queue_free()
 
+	await _dash_from_everywhere(flat)
 	await _court()
 	print("SONUC: ", "BASARISIZ" if failed else "TUM TESTLER GECTI")
 	quit()
@@ -98,6 +99,41 @@ func _enemy(file: String, flat: Vector2) -> Node:
 	world.room.add_child(enemy)
 	await _wait(12)
 	return enemy
+
+
+## From every distance the dash must come out behind the enemy, or stop in front of it, and never hurt.
+func _dash_from_everywhere(flat: Vector2) -> void:
+	for file in ["guard", "warden"]:
+		var hurt := 0
+		var thrown_back := 0
+		for gap in range(18, 74, 4):
+			var enemy: Node = await _enemy(file, flat)
+			if file == "warden":
+				enemy._go(enemy.S.IDLE, 99.0)
+			enemy.set_physics_process(false)
+			player.global_position = flat + Vector2(-gap - enemy.body_box().size.x * 0.5, -11)
+			player.velocity = Vector2.ZERO
+			player.facing = 1
+			game.heal_full()
+			player._invuln = 0.0
+			player._dash_cd = 0.0
+			await _wait(4)
+			if game.hp < game.max_hp:
+				continue
+			Input.action_press("dash")
+			await _wait(2)
+			Input.action_release("dash")
+			var inside := false
+			for i in 24:
+				await _wait(1)
+				var me := Rect2(player.global_position - BODY * 0.5, BODY)
+				inside = inside or me.intersection(enemy.body_box()).size.x > 6.0
+			if game.hp < game.max_hp and inside:
+				hurt += 1
+			if inside and player.global_position.x < enemy.global_position.x:
+				thrown_back += 1
+			enemy.queue_free()
+		_check(hurt == 0 and thrown_back == 0, "%s: dashing into it is safe from every distance (hurt %d, thrown back %d)" % [file, hurt, thrown_back])
 
 
 func _court() -> void:

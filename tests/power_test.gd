@@ -111,6 +111,33 @@ func _run() -> void:
 	before = game.hp
 	await _wait(600)
 	_check(game.hp == before, "it is quiet beside the wagon (10 seconds)")
+	# Dying or riding away while the blade shines: the light goes out
+	Input.action_press("attack")
+	await _wait(45)
+	player._invuln = 0.0
+	game.hp = 1
+	player.take_damage(1, player.global_position + Vector2(20, 0))
+	Input.action_release("attack")
+	_check(player._power_light.energy == 0.0, "no light is left when he falls")
+	await _wait(150)  # he falls, then the menu opens
+	world.game_over_menu.close()
+	await _wait(120)
+	paused = false
+
+	# Dashing back through the door he has just come from
+	world.debug_travel("sorting_hall")
+	await _wait(30)
+	game.abilities["dash"] = true
+	world._load_room("sorting_hall", "a")
+	await _wait(3)
+	player.facing = -1
+	Input.action_press("move_left")
+	Input.action_press("dash")
+	await _wait(2)
+	Input.action_release("dash")
+	await _wait(60)
+	Input.action_release("move_left")
+	_check(world.room.id == "cells", "a dash back through the door leads back (%s)" % world.room.id)
 	print("SONUC: ", "BASARISIZ" if failed else "TUM TESTLER GECTI")
 	quit()
 
