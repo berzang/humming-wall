@@ -7,6 +7,7 @@ The world has 14 rooms: the wood, the town (2), the graveyard, the dungeon (3, t
 The rooms of the first version are kept in `scripts/world/old_rooms.gd`. The game does not show them, only the tests still use them.
 
 - **Track:** 2D
+- **What is new:** [CHANGELOG.md](CHANGELOG.md)
 - **Run:** open `project.godot` in Godot 4.8 and press F5
 
 **Languages:** Turkish and English. Change it on the title screen or in Esc > Language. All Turkish texts: `scripts/story/turkish.gd`.
@@ -18,6 +19,7 @@ The rooms of the first version are kept in `scripts/world/old_rooms.gd`. The gam
 | Move | A / D (or arrows) | Arrow keys | Left stick / D-pad |
 | Jump | Space | Z | A |
 | Sword | Left click (hold W / S to aim) | X (hold up / down to aim) | X |
+| Strong strike | Hold left click, then let go | Hold X, then let go | Hold X, then let go |
 | Bow | Right click, the mouse aims (hold: strong shot) | A: finds the target by itself, arrow keys change it (hold: strong shot) | RB, finds the target, right stick aims |
 | Block | Q (at the last moment: perfect block, stuns) | C | LT |
 | Shadow Dash | Shift | Left Shift | RT |
@@ -34,13 +36,13 @@ Keyboard only is the default. The layout is chosen in Esc > Controls > Layout. C
 |---|---|---|
 | Enemy AI | Bat: patrol, chase, flee; line of sight and A* path finding | `scripts/enemies/flyer.gd`, `room.gd` (`find_path`) |
 | | Goblin: patrol, chase, wind-up, cut, hop back; a hit breaks its attack | `crawler.gd` |
-| | Skeleton guard: shield, counter-attack after two blocked hits | `guard.gd` |
-| | Burning ghoul, vanishing cultist, frost wolf, ice eye | `ghoul.gd`, `cultist.gd`, `leaper.gd`, `ice_eye.gd` |
+| | Skeleton guard: shield, counter-attack after two blocked hits; a strong strike breaks the shield | `guard.gd` |
+| | Burning ghoul, vanishing cultist, ice eye | `ghoul.gd`, `cultist.gd`, `ice_eye.gd` |
 | Variety | Bow with a quiver: quick and strong shots; sword hits give arrows back. Arrows cut down hanging lamps (one breaks the boards over the grave) and knock down icicles | `arrow.gd`, `chandelier.gd`, `icicle.gd` |
 | | Horse ride out of the falling mine; five people to free, each one changes the town (smith: better blades, archer: more arrows, healer: one more tonic, fiddler: music); crystal walls and climbing with the pick; Easy and Normal | `ride.gd`, `captive.gd`, `people.gd`, `cracked_wall.gd` |
-| | 3 bosses. The Warden: 3 phases, 7 attacks. The Raven. Morvath, the god-king: 3 phases that play differently (duel, storm, light), 11 attacks written as lists of steps, short scenes between the phases | `warden.gd`, `raven.gd`, `god_king.gd`, `king_pillar.gd`, `king_blade.gd`, `king_shard.gd` |
+| | 3 bosses. The Warden: 3 phases, 7 attacks; his court is made for the fight: high boards over his charge, walls and falling lamps that stun him. The Raven. Morvath, the god-king: 3 phases that play differently (duel, storm, light), 11 attacks written as lists of steps, short scenes between the phases | `warden.gd`, `raven.gd`, `god_king.gd`, `king_pillar.gd`, `king_blade.gd`, `king_shard.gd` |
 | | Values that can be tuned in the Inspector | `resources/*.tres`, `@export` fields |
-| Control and feel | Coyote time, jump buffer, acceleration, screen shake, hit stop, slow motion, tutorial | `scripts/player.gd`, `world.gd` |
+| Control and feel | Strong strike: hold and let go, three times the damage, slow walk while gathering, a hit breaks it (`player.gd`, `_update_power`). Solid enemies: nobody walks through anybody, only the dash does (`player.gd`, `_keep_apart`). Coyote time, jump buffer, acceleration, screen shake, hit stop, slow motion, tutorial | `scripts/player.gd`, `world.gd` |
 | Game loop | Title, pause, game over, ending, saving | `world.gd`, `game.gd`, `ending.gd` |
 | Level design | 14 rooms, one road with a loop: the gate of the castle opens from the inside. Two new abilities: dash and the pick (wall jump, breaks crystal) | `scripts/world/rooms.gd`, `gate.gd`, `cracked_wall.gd` |
 | Town | Dark and empty at first. A street lamp burns for everybody who is home | `home_lamp.gd`, `talker.gd`, `captive.gd` |
