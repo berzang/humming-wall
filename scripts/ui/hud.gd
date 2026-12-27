@@ -19,6 +19,7 @@ var _boss_name := ""
 var _boss_marks := []     ## Faz değişim yerleri (0..1), can çubuğunda çentik olarak görünür
 var _bars := 0.0          ## Sinema şeritleri: 0 yok, 1 tam
 var _subtitle: Label
+var _subtitle_tween: Tween
 var _boss_hp := 0.0
 var _boss_hp_shown := 0.0
 var _boss_max := 1.0
@@ -130,6 +131,7 @@ func show_room_title(text: String) -> void:
 
 ## Kısa bilgi mesajı (anahtar bulundu, yeni yetenek vb.)
 func show_toast(text: String, duration := 3.0) -> void:
+	_hide_subtitle()  # they stand at the same place
 	_toast.text = Lang.t(text)
 	if _toast_tween:
 		_toast_tween.kill()
@@ -183,10 +185,10 @@ func show_boss(boss_name: String, hp: int, max_hp: int, subtitle := "", marks :=
 	_boss_marks = marks
 	_subtitle.text = Lang.t(subtitle)
 	clear_toast()
-	var t := create_tween()
-	t.tween_property(_subtitle, "modulate:a", 1.0, 0.7)
-	t.tween_interval(1.4)
-	t.tween_property(_subtitle, "modulate:a", 0.0, 0.8)
+	_subtitle_tween = create_tween()
+	_subtitle_tween.tween_property(_subtitle, "modulate:a", 1.0, 0.7)
+	_subtitle_tween.tween_interval(1.4)
+	_subtitle_tween.tween_property(_subtitle, "modulate:a", 0.0, 0.8)
 	_boss_max = maxf(max_hp, 1)
 	_boss_hp = hp
 	_boss_hp_shown = hp
@@ -198,7 +200,14 @@ func update_boss(hp: int, _max_hp: int) -> void:
 	_boss_hp = maxf(hp, 0)
 
 
+func _hide_subtitle() -> void:
+	if _subtitle_tween:
+		_subtitle_tween.kill()
+	_subtitle.modulate.a = 0.0
+
+
 func hide_boss() -> void:
+	_hide_subtitle()
 	_boss_hp = 0.0
 	_fade_boss_bar(0.0)
 

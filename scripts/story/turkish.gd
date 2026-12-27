@@ -283,7 +283,7 @@ const TEXT := {
 	"Up (strike up)": "Yukarı (yukarı vur)",
 	"Down (strike down)": "Aşağı (aşağı vur)",
 	"Jump": "Zıpla",
-	"Attack": "Kılıç",
+	"Sword (hold: strong strike)": "Kılıç (basılı tut: güçlü vuruş)",
 	"Bow (hold: strong shot)": "Yay (basılı tut: güçlü atış)",
 	"Block (hold)": "Blok (basılı tut)",
 	"Shadow Dash": "Gölge Atılışı",

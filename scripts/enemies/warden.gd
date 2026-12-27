@@ -5,7 +5,7 @@ extends Enemy
 ##   Ghost charge : flies across the hall. Hitting the wall stuns him: the best time to attack.
 ##                  It passes under the high boards. It is always his first attack, so the player learns it.
 ##   Shadow burst : gathers power, then spikes burst out around him. Punishes standing too close.
-##   Shadow rain  : (phase 2) orbs fall where the marks appear.
+##   Shadow rain  : (phase 2, or when the player stays up on the boards) orbs fall where the marks appear.
 ##   Spirits      : (phase 2) summons small spirits that chase the player.
 ## A lamp that falls on him stuns him too (three hang in his court, an arrow cuts the rope).
 ## Phase 2 starts at 65% health, phase 3 at 30%: faster, and attacks follow each other without a rest.
@@ -239,6 +239,8 @@ func _choose_attack(player: Node2D) -> void:
 		options.append("orbs")
 		if get_tree().get_nodes_in_group("spirit").size() == 0:
 			options.append("summon")
+	elif player.global_position.y < global_position.y - 20.0:
+		options.append_array(["orbs", "orbs"])  # no resting on the boards in phase 1
 	var fresh := options.filter(func(o: String) -> bool: return o != _last_attack)
 	var pick: String = fresh.pick_random()
 	if _first:
@@ -403,7 +405,7 @@ func _crack(x: float, side: float) -> void:
 
 
 func _rain_orbs(player: Node2D) -> void:
-	var count := 3 if _phase == 2 else 5
+	var count := 5 if _phase == 3 else 3
 	for i in count:
 		var x := player.global_position.x + (i - (count - 1) * 0.5) * 52.0
 		var mark := _orb_mark(x)

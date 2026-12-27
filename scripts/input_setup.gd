@@ -62,7 +62,7 @@ const REBINDABLE := [
 	["move_up", "Up (strike up)"],
 	["move_down", "Down (strike down)"],
 	["jump", "Jump"],
-	["attack", "Attack"],
+	["attack", "Sword (hold: strong strike)"],
 	["bow", "Bow (hold: strong shot)"],
 	["block", "Block (hold)"],
 	["dash", "Shadow Dash"],

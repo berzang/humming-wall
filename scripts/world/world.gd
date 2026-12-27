@@ -35,6 +35,7 @@ var _fade: ColorRect
 var _fade_caption: Label
 var _busy := false
 var _door_block := 0.0  ## Odaya girer girmez aynı kapıdan geri dönülmesin (saniye)
+var _door_waits := ""       ## A door he ran into while it was still blocked
 var _shop_menu: ListMenu
 var _travel_menu: ListMenu
 var _travel_ids: Array[String] = []
@@ -220,6 +221,7 @@ func _load_room(room_id: String, door: String, at_station := false) -> void:
 
 	Game.save_game()
 	_door_block = 0.25
+	_door_waits = ""
 	if first_visit:
 		hud.show_room_title(room.data["name"])
 		if room.data.has("story"):
@@ -231,6 +233,12 @@ func _load_room(room_id: String, door: String, at_station := false) -> void:
 ## Emniyet: oyuncu bir şekilde odanın dışına çıkarsa güvenli noktaya geri koy.
 func _physics_process(delta: float) -> void:
 	_door_block = maxf(_door_block - delta, 0.0)
+	if _door_block <= 0.0 and _door_waits != "":
+		var letter := _door_waits
+		_door_waits = ""
+		if room and room.doors.has(letter) and room.doors[letter]["rect"].grow(48.0).has_point(player.global_position) \
+				and not Rect2(Vector2.ZERO, room.size_px()).grow(-20.0).has_point(player.global_position):
+			_on_door_entered(letter)
 	_autosave += delta
 	Game.play_time += delta
 	if _autosave > 10.0:
@@ -242,7 +250,10 @@ func _physics_process(delta: float) -> void:
 
 
 func _on_door_entered(letter: String) -> void:
-	if _busy or _door_block > 0.0 or player.is_dead():
+	if _busy or player.is_dead():
+		return
+	if _door_block > 0.0:
+		_door_waits = letter  # he has turned back at once, e.g. with a dash
 		return
 	var target: Array = room.data["doors"].get(letter, [])
 	if target.is_empty():

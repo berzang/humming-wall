@@ -20,6 +20,7 @@ const BOW_HAND := Vector2(0, -14)  ## Where arrows start when he aims freely
 const BODY := Vector2(10, 22)
 const TOUCH := 3.0               ## Pixels a body may reach into an enemy
 const PUSH_SPEED := 360.0
+const DASH_EXTRA := 0.14         ## Seconds a dash may last longer to get through an enemy
 const LAYER_WORLD := 1
 const LAYER_PLAYER := 2
 const LAYER_ENEMY := 4
@@ -121,6 +122,7 @@ var _slash: Area2D
 var _slash_shape: CollisionShape2D
 var _hurtbox: Area2D
 var _dash_left := 0.0
+var _dash_extra := 0.0
 var _dash_cd := 0.0
 var _air_dash_available := true
 var _ghost_timer := 0.0
@@ -221,6 +223,7 @@ func _physics_process(delta: float) -> void:
 	if can_control and Game.has_ability("dash") and Input.is_action_just_pressed("dash") \
 			and _dash_cd <= 0.0 and _dash_left <= 0.0 and (on_floor or _air_dash_available):
 		_dash_left = dash_time
+		_dash_extra = 0.0
 		_dash_cd = dash_cooldown
 		if not on_floor:
 			_air_dash_available = false
@@ -232,6 +235,11 @@ func _physics_process(delta: float) -> void:
 		aiming = false
 	if _dash_left > 0.0:
 		_dash_left -= delta
+		if _dash_left <= 0.0 and _inside_enemy():
+			_grace = maxf(_grace, 0.2)  # coming out of an enemy does not hurt
+			if _dash_extra < DASH_EXTRA and not is_on_wall():
+				_dash_extra += delta
+				_dash_left = 0.001  # a little further, until he is behind it
 		velocity = Vector2(facing * dash_speed, 0.0)
 		_ghost_timer -= delta
 		if _ghost_timer <= 0.0:
@@ -365,6 +373,7 @@ func _physics_process(delta: float) -> void:
 # ------------------------------------------------------------------ Riding (Ember) and carrying the flame
 
 func start_riding(speed: float) -> void:
+	_drop_power()
 	riding = true
 	_ride_speed = speed
 	facing = 1
@@ -866,6 +875,12 @@ func _update_power(delta: float, can_control: bool) -> void:
 	_power_light.energy = 0.0 if not _gathers() else (1.3 if _power >= power_time else 0.5 * _power / power_time)
 
 
+func _drop_power() -> void:
+	_power = 0.0
+	_power_armed = false
+	_power_light.energy = 0.0
+
+
 ## A short press is only a stroke; after this moment he visibly gathers strength.
 func _gathers() -> bool:
 	return _power > 0.24
@@ -997,6 +1012,12 @@ func _hitstop(duration: float) -> void:
 
 # ------------------------------------------------------------------ Bodies
 
+func _inside_enemy() -> bool:
+	var me := Rect2(global_position - BODY * 0.5, BODY)
+	return get_tree().get_nodes_in_group("enemy").any(func(node: Node) -> bool:
+		return node is Enemy and node.is_solid() and me.intersects(node.body_box()))
+
+
 ## Nobody walks through anybody. If the player and an enemy overlap, each one gives back its own step.
 ## They still touch by a few pixels (TOUCH), so running into an enemy hurts. The Shadow Dash goes through.
 func _keep_apart(delta: float) -> void:
@@ -1047,6 +1068,7 @@ func _hurt(amount: int) -> void:
 	if _flame > 0.0:
 		_flame_out()
 	_potion_left = 0.0  # iksir yarım kaldı (harcanmaz)
+	_drop_power()
 	_glint_pending = true
 	_hitstop(0.07)
 	Sound.play("hurt")
@@ -1109,6 +1131,7 @@ func place_at(pos: Vector2, side: String) -> void:
 	camera.position = Vector2(LOOK_AHEAD * (-1 if side == "right" else 1), 0)
 	_dash_left = 0.0
 	_potion_left = 0.0
+	_drop_power()
 	aiming = false
 	_attack_buffer = 0.0
 	_buffer_timer = 0.0
